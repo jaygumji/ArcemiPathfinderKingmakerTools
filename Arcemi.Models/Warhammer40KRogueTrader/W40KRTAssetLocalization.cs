@@ -95,9 +95,11 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 
         private static Dictionary<int, SharedString> ReadSharedStrings(string path)
         {
+            // A rejected bundle can fail before AssetsManager registers it for UnloadAll.
+            using var stream = File.OpenRead(path);
             var manager = new AssetsManager();
             try {
-                var bundle = manager.LoadBundleFile(path, true);
+                var bundle = manager.LoadBundleFile(stream, true);
                 var file = manager.LoadAssetsFileFromBundle(bundle, 0, false);
                 var container = manager.GetBaseField(file, file.file.GetAssetsOfType(AssetClassID.AssetBundle).Single())
                     ["m_Container"]["Array"].Children;

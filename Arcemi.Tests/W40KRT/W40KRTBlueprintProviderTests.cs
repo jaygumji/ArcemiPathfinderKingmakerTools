@@ -72,7 +72,8 @@ namespace Arcemi.Tests.W40KRT
             var root = Directory.CreateTempSubdirectory("arcemi-localization-").FullName;
             try {
                 var bundleFolder = Directory.CreateDirectory(Path.Combine(root, "Bundles")).FullName;
-                File.WriteAllText(Path.Combine(bundleFolder, "blueprint.assets"), "Unsupported bundle");
+                var bundlePath = Path.Combine(bundleFolder, "blueprint.assets");
+                File.WriteAllText(bundlePath, "Unsupported bundle");
                 File.WriteAllBytes(Path.Combine(bundleFolder, "blueprints-pack.bbp"), []);
                 File.WriteAllText(Path.Combine(bundleFolder, "cheatdata.json"), JsonConvert.SerializeObject(new {
                     Entries = new[] { new { Guid = id, Name = "ArcheoTonnelNote", TypeFullName = W40KRTBlueprintProvider.ItemNote.FullName } }
@@ -108,6 +109,7 @@ namespace Arcemi.Tests.W40KRT
                 Assert.Contains("Could not read names from the game assets", provider.LocalizationCache.Warning);
                 Assert.Equal(cache, File.ReadAllText(cachePath));
                 Assert.False(File.Exists(Path.Combine(root, "cache.asset-localization.json")));
+                using var reopened = File.Open(bundlePath, FileMode.Open, FileAccess.Read, FileShare.None);
             }
             finally {
                 Directory.Delete(root, recursive: true);
