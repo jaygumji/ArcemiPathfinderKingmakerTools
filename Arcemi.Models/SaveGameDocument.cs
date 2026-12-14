@@ -56,6 +56,24 @@ namespace Arcemi.Models
         {
             if (!CanSave) throw new InvalidOperationException("This save is open in read-only mode.");
 
+            if (_owlParty?.MainCharacterName is not { HasChanged: true } name) {
+                SaveEntries(destination, backupPath, fallbackBackupPath);
+                return;
+            }
+
+            var previousName = Header.PlayerCharacterName;
+            try {
+                Header.PlayerCharacterName = name.CustomName;
+                SaveEntries(destination, backupPath, fallbackBackupPath);
+            }
+            catch {
+                Header.PlayerCharacterName = previousName;
+                throw;
+            }
+        }
+
+        private void SaveEntries(string destination, string backupPath, string fallbackBackupPath)
+        {
             if (Game is IGameSavePreparation preparation) preparation.BeforeSave();
             var changes = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             foreach (var (name, part) in _editableEntries) {

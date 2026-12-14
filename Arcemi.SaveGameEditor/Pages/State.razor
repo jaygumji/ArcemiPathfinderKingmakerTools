@@ -23,10 +23,10 @@ else {
                 </Content>
             </Tab>
         }
-        @if (Session.Player?.EtudesSystem != null) {
+        @if (Session.Game.State.Etudes is { } etudes) {
             <Tab Name="Etudes">
                 <Content>
-                    <StateEtudesView />
+                    <StateEtudesView Model="@etudes" />
                 </Content>
             </Tab>
         }

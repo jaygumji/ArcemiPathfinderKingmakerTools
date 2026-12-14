@@ -154,6 +154,9 @@ else {
 }
 
 @code {
+    [Parameter, EditorRequired]
+    public IGameStateEtudes Model { get; set; }
+
     private IEnumerable<IBlueprintMetadataEntry> AddableEtudes => Resources.Blueprints.GetEntries(BlueprintTypeId.Etude)
         .Where(b => !EtudeCheck.Contains(b.Id))
         .OrderBy(b => b.DisplayName, StringComparer.Ordinal);
@@ -182,7 +185,7 @@ else {
     {
         if (Session.CanEdit) {
             EtudeCheck = new HashSet<string>(StringComparer.Ordinal);
-            OrderedBase = Session.Player.EtudesSystem.EtudesData
+            OrderedBase = Model.Entries
                 .OrderBy(e => e.DisplayName(Resources), StringComparer.Ordinal)
                 .Select(e => {
                     EtudeCheck.Add(e.Key);
@@ -190,26 +193,20 @@ else {
                 })
                 .ToList();
 
-            EtudeFacts = Session.Player.EtudesSystem.Facts.Items
-                .OfType<EtudeFactItemModel>()
+            EtudeFacts = Model.Facts
                 .ToDictionary(e => e.Blueprint, StringComparer.Ordinal);
         }
     }
 
     private void UnlockFact()
     {
-        var etude = (EtudeFactItemModel)Session.Player.EtudesSystem.Facts.Items.Add(EtudeFactItemModel.Prepare);
-        etude.Blueprint = EtudeState.Key;
-        etude.Components.Touch();
-        EtudeFact = etude;
+        EtudeFact = Model.AddFact(EtudeState.Key);
+        EtudeFacts.Add(EtudeState.Key, EtudeFact);
     }
 
     private async Task AddEtudeAsync()
     {
-        var blueprint = Resources.Blueprints.Get(SelectedEtude);
-        var etudeState = Session.Player.EtudesSystem.EtudesData.Add();
-        etudeState.Key = SelectedEtude;
-        etudeState.Value = EtudeStates.Started;
+        var etudeState = Model.AddEntry(SelectedEtude);
         EtudeCheck.Add(SelectedEtude);
         OrderedBase.Add(etudeState);
         OrderedBase.Sort((l, r) => l.DisplayName(Resources).CompareTo(r.DisplayName(Resources)));
@@ -232,10 +229,7 @@ else {
     {
         EtudeCheck.Remove(etude.Key);
         OrderedBase.Remove(etude);
-        Session.Player.EtudesSystem.EtudesData.Remove(etude);
-
-        if (EtudeFacts.TryGetValue(etude.Key, out var fact)) {
-            Session.Player.EtudesSystem.Facts.Items.Remove(fact);
-        }
+        EtudeFacts.Remove(etude.Key, out var fact);
+        Model.Remove(etude, fact);
     }
 }

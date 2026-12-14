@@ -111,7 +111,17 @@ namespace Arcemi.Models
     public interface IGameStateModel : IGameModel
     {
         IGameStateQuestBook QuestBook { get; }
+        IGameStateEtudes Etudes => null;
         IReadOnlyList<IGameDataObject> Sections { get; }
+    }
+
+    public interface IGameStateEtudes
+    {
+        IEnumerable<KeyValuePairModel<string>> Entries { get; }
+        IEnumerable<EtudeFactItemModel> Facts { get; }
+        KeyValuePairModel<string> AddEntry(string blueprint);
+        EtudeFactItemModel AddFact(string blueprint);
+        void Remove(KeyValuePairModel<string> entry, EtudeFactItemModel fact);
     }
 
     public interface IGameStateQuestBook
@@ -177,6 +187,7 @@ namespace Arcemi.Models
         IGameModelCollection<IGameItemEntry> Items { get; }
         IReadOnlyList<BlueprintType> AddableTypes { get; }
         IEnumerable<IBlueprintMetadataEntry> GetAddableItems(string typeFullName = null);
+        bool CanAddBlueprint(string blueprint) => true;
     }
     public interface IGameItemEntry
     {
@@ -496,6 +507,7 @@ namespace Arcemi.Models
     {
         int Experience { get; set; }
         bool IsExperienceReadOnly => false;
+        int? MinimumExperience => null;
         int CurrentLevel { get; set; }
         bool IsLevelReadOnly { get; }
         bool IsSelectionsRepairable { get; }

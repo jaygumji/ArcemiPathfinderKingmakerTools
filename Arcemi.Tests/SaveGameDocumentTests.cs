@@ -29,6 +29,8 @@ namespace Arcemi.Tests
                 using var document = new SaveGameDocument(source);
                 Assert.True(document.CanSave);
                 Assert.Equal(GameDefinition.Warhammer40K_RogueTrader, document.Game.Definition);
+                Assert.True(document.Game.State.IsSupported);
+                Assert.Empty(document.Game.State.QuestBook.Entries);
                 document.Save(target, backup);
 
                 Assert.Equal(ReadEntry(source, "header.json"), ReadEntry(target, "header.json"));
@@ -48,6 +50,50 @@ namespace Arcemi.Tests
                 document.Save(target, backup);
                 Assert.Equal("Changed", SaveGameFile.ReadHeader(backup).Name);
                 Assert.Equal("Changed again", SaveGameFile.ReadHeader(target).Name);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void RogueTraderEtudeFactsUseTheGameSaveFormat()
+        {
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                var source = Path.Combine(directory.FullName, "source.zks");
+                var target = Path.Combine(directory.FullName, "updated.zks");
+                using (var archive = ZipFile.Open(source, ZipArchiveMode.Create)) {
+                    WriteEntry(archive, "header.json", """{"m_DlcRewards":[]}""");
+                    WriteEntry(archive, "player.json", """
+                        {"StarSystemsState":{},"FractionsReputation":[],"m_QuestBook":{"Facts":{"m_Facts":[]}},
+                         "EtudesSystem":{"m_EtudesData":[],"Facts":{"m_Facts":[
+                           {"$type":"Kingmaker.AreaLogic.Etudes.Etude, Code","Blueprint":"existing","IsActive":true,"m_Components":[]}
+                         ]}}}
+                        """);
+                    WriteEntry(archive, "party.json", """{"m_EntityData":[]}""");
+                }
+
+                using var document = new SaveGameDocument(source);
+                var etudes = document.Game.State.Etudes;
+                Assert.True(Assert.Single(etudes.Facts).IsActive);
+                var entry = etudes.AddEntry("new-etude");
+                var added = etudes.AddFact(entry.Key);
+                Assert.False(added.IsActive);
+                document.Save(target, null);
+
+                var saved = JObject.Parse(ReadEntry(target, "player.json"))["EtudesSystem"]["Facts"]["m_Facts"][1];
+                Assert.Equal("Kingmaker.AreaLogic.Etudes.Etude, Code", (string)saved["$type"]);
+                Assert.Empty(Assert.IsType<JArray>(saved["m_Components"]));
+                Assert.Null(saved["Components"]);
+
+                using var reopened = new SaveGameDocument(target);
+                var reopenedEtudes = reopened.Game.State.Etudes;
+                var restored = Assert.Single(reopenedEtudes.Entries);
+                Assert.Equal("new-etude", restored.Key);
+                reopenedEtudes.Remove(restored, reopenedEtudes.Facts.Single(fact => fact.Blueprint == restored.Key));
+                Assert.Empty(reopenedEtudes.Entries);
+                Assert.Equal("existing", Assert.Single(reopenedEtudes.Facts).Blueprint);
             }
             finally {
                 directory.Delete(recursive: true);

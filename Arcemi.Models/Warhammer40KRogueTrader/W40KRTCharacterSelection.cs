@@ -187,6 +187,10 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             new W40KRTCharacterSelectionOption("00c996410c2842e88b2380e9982a047f", "Humanity's Finest - Fellowship"),
         });
 
+        internal const string StellaBlueprint = "749a845097f94b0186c2a30db8ce620f";
+        internal static W40KRTCharacterSelectionOption Miraculist { get; } =
+            new W40KRTCharacterSelectionOption("08082ac19aad440e846d629c2e05bc92", "Miraculist (Stella)");
+
         public static W40KRTCharacterSelection Occupation { get; } = new W40KRTCharacterSelection("Occupation", 0, "ff001e095e7240ac99b40ceb2bdadf0a", new[] {
             new W40KRTCharacterSelectionOption("1518d1434ed646039215da3fdda6b096", "Sanctioned Psyker", "912495ad4ffc4c4da72819d2602f7976", feats: new [] {
                 "511f7b772a894c16a3150236abb8cf0f", // Psy rating 0
@@ -266,6 +270,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 "a2437c418d824e1b990eac368c6a9273", // Fulminating Shot
             }),
             new W40KRTCharacterSelectionOption("cd1baf99dad544168bbf4962b3389d94", "Arbitrator", "090a3dc366dd4a6c9dcc7bf4239cd768"),
+            Miraculist,
 
 
             //new W40KRTCharacterSelectionOption("53970cc124ea433f93baa41028a8781a", "Comissar (Duplicate?)"),

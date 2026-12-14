@@ -21,20 +21,23 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
     }
     internal static class W40KRTModificationTemplateFile
     {
+        internal static FileInfo FindArchive(string gameFolder)
+        {
+            var rar = new FileInfo(Path.Combine(gameFolder, "WhRtModificationTemplate-release.rar"));
+            if (rar.Exists) return rar;
+
+            var tar = new FileInfo(Path.Combine(gameFolder, "Modding", "WhRtModificationTemplate.tar"));
+            return tar.Exists ? tar : null;
+        }
+
         internal static void LoadInto(string gameFolder, W40KRTBlueprintCachedData cacheInfo)
         {
-            var archiveInfo = new FileInfo(Path.Combine(gameFolder, "WhRtModificationTemplate-release.rar"));
-            if (archiveInfo.Exists) {
-                Logger.Current.Information($"W40KRT => Attempting to load mod data from {archiveInfo.FullName}");
-                LoadGameArchive(cacheInfo, W40KRTModificationArchiveOptions.Rar, archiveInfo);
-                return;
-            }
-            var moddingInfo = new FileInfo(Path.Combine(gameFolder, "Modding", "WhRtModificationTemplate.tar"));
-            if (moddingInfo.Exists) {
-                Logger.Current.Information($"W40KRT => Attempting to load mod data from {moddingInfo.FullName}");
-                LoadGameArchive(cacheInfo, W40KRTModificationArchiveOptions.Tar, moddingInfo);
-                return;
-            }
+            var archive = FindArchive(gameFolder);
+            if (archive is null) return;
+
+            var options = archive.Extension.IEq(".rar") ? W40KRTModificationArchiveOptions.Rar : W40KRTModificationArchiveOptions.Tar;
+            Logger.Current.Information($"W40KRT => Attempting to load mod data from {archive.FullName}");
+            LoadGameArchive(cacheInfo, options, archive);
         }
 
         private static bool TryDeserialize<T>(JsonSerializer serializer, SharpCompress.Archives.IArchiveEntry entry, out T value)

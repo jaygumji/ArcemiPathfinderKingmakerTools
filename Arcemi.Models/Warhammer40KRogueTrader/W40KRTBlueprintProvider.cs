@@ -2,78 +2,113 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using System.Diagnostics;
 using System.Threading.Tasks;
 
 namespace Arcemi.Models.Warhammer40KRogueTrader
 {
     public class W40KRTBlueprintProvider : BlueprintProvider
     {
-        private Dictionary<string, W40KRTLocalization> _displayNameLookup;
-        private Dictionary<string, W40KRTLocalization> _descriptionLookup;
-        private Dictionary<string, W40KRTBlueprintAsset> _blueprintAssetLookup;
+        private IReadOnlyDictionary<string, string> _localizedNames;
+        private W40KRTBlueprintCachedData _localizationFallback;
+        private Lazy<Task<W40KRTBlueprintCachedData>> _moddingData;
         private Dictionary<string, W40KRTLocalizationEntry> _localizationFileEnGB;
+
+        public W40KRTLocalizationCacheInfo LocalizationCache { get; private set; }
 
         public W40KRTBlueprintProvider() : base(LookupFullName, LookupId)
         {
         }
 
-        protected override async Task OnBeforeSetupAsync(BlueprintProviderSetupArgs args)
+        protected override Task OnBeforeSetupAsync(BlueprintProviderSetupArgs args)
         {
-            var cacheInfo = await W40KRTBlueprintCachedData.LoadAsync(args?.WorkingDirectory);
+            _localizedNames = null;
+            _localizationFallback = null;
+            _localizationFileEnGB = null;
+            _moddingData = new Lazy<Task<W40KRTBlueprintCachedData>>(() => Task.Run(() => LoadModdingDataAsync(args)));
+            return Task.CompletedTask;
+        }
 
-            _displayNameLookup = cacheInfo.DisplayNames;
-            _descriptionLookup = cacheInfo.Descriptions;
-            _blueprintAssetLookup = cacheInfo.BlueprintAssets;
+        protected override async Task OnBeforeSetEntriesAsync(BlueprintProviderSetupArgs args, IReadOnlyList<BlueprintMetadataEntry> entries)
+        {
+            var timer = Stopwatch.StartNew();
+            W40KRTAssetLocalization.LoadResult result = null;
+            string warning = null;
+            if (args.GameFolder.HasValue()) {
+                var localeFile = new FileInfo(Path.Combine(args.GameFolder, "WH40KRT_Data", "StreamingAssets", "Localization", "enGB.json"));
+                try {
+                    result = await W40KRTAssetLocalization.LoadAsync(args, entries, localeFile,
+                        () => _localizationFileEnGB ??= LoadLocalizationFileEnGB(localeFile), () => _moddingData.Value);
+                    _localizedNames = result?.Names;
+                    warning = result?.Warning;
+                }
+                catch (Exception ex) {
+                    Logger.Current.Warning("Could not read localized names from the installed Rogue Trader assets. Trying modding data.", ex);
+                    warning = "Could not read names from the game assets. " + ex.Message;
+                }
+                if (_localizedNames is null) {
+                    _localizationFileEnGB ??= LoadLocalizationFileEnGB(localeFile);
+                    warning ??= "Some game localization files are missing. Using available modding data.";
+                }
+            }
 
-            if (string.IsNullOrEmpty(args.GameFolder)) return;
+            if (_localizedNames is null) {
+                args.ReportProgress?.Invoke(BlueprintLoadStage.ReadingModdingData);
+                _localizationFallback = await _moddingData.Value;
+                var archive = args.GameFolder.HasValue() ? W40KRTModificationTemplateFile.FindArchive(args.GameFolder) : null;
+                if (archive is not null && !_localizationFallback.IsValidCache(archive.LastWriteTimeUtc)) {
+                    warning = (warning + " The installed modding package could not be imported.").Trim();
+                }
+            }
 
-            LoadLocalizationFileEnGB(args);
-            W40KRTModificationTemplateFile.LoadInto(args.GameFolder, cacheInfo);
-
-            await cacheInfo.SaveAsync(args.WorkingDirectory);
+            var path = W40KRTAssetLocalization.GetCachePath(args.WorkingDirectory);
+            var cache = path is null ? null : new FileInfo(path);
+            LocalizationCache = new W40KRTLocalizationCacheInfo(path, cache?.Exists == true ? cache.Length : null,
+                cache?.Exists == true ? cache.LastWriteTimeUtc : null, result?.Names.Count, result?.CacheHit == true,
+                timer.Elapsed, warning);
         }
 
         internal W40KRTBlueprintAssetData GetAssetData(string id) =>
-            id.HasValue() && _blueprintAssetLookup?.TryGetValue(id, out var asset) == true ? asset.Data : null;
+            id.HasValue() && _moddingData?.Value.GetAwaiter().GetResult().BlueprintAssets?.TryGetValue(id, out var asset) == true
+                ? asset?.Data : null;
 
-        private void LoadLocalizationFileEnGB(BlueprintProviderSetupArgs args)
+        private static async Task<W40KRTBlueprintCachedData> LoadModdingDataAsync(BlueprintProviderSetupArgs args)
         {
-            var serializer = new JsonSerializer();
-            var localizationPath = Path.Combine(args.GameFolder, "WH40KRT_Data", "StreamingAssets", "Localization", "enGB.json");
-            if (File.Exists(localizationPath)) {
+            var cache = await W40KRTBlueprintCachedData.LoadAsync(args.WorkingDirectory).ConfigureAwait(false);
+            if (!args.GameFolder.HasValue()) return cache;
+
+            var previousTimestamp = cache.TimestampUtc;
+            var previousVersion = cache.BlueprintDataVersion;
+            W40KRTModificationTemplateFile.LoadInto(args.GameFolder, cache);
+            if (cache.TimestampUtc != previousTimestamp || cache.BlueprintDataVersion != previousVersion) {
+                await cache.SaveAsync(args.WorkingDirectory).ConfigureAwait(false);
+            }
+            return cache;
+        }
+
+        private static Dictionary<string, W40KRTLocalizationEntry> LoadLocalizationFileEnGB(FileInfo file)
+        {
+            if (file.Exists) {
                 try {
-                    using (var stream = new FileStream(localizationPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    using (var reader = new StreamReader(stream))
-                    using (var jsonReader = new JsonTextReader(reader)) {
-                        _localizationFileEnGB = serializer.Deserialize<W40KRTLocalizationAsset>(jsonReader)?.Strings;
-                    }
+                    using var stream = file.OpenRead();
+                    using var reader = new StreamReader(stream);
+                    using var jsonReader = new JsonTextReader(reader);
+                    var locale = new JsonSerializer().Deserialize<W40KRTLocalizationAsset>(jsonReader)?.Strings;
+                    if (locale is not null) return locale;
                 }
                 catch (Exception ex) {
-                    Logger.Current.Warning($"Unable to load localization asset file, continuing without '{localizationPath}'", ex);
+                    Logger.Current.Warning($"Unable to load localization asset file, continuing without '{file.FullName}'", ex);
                 }
             }
-            if (_localizationFileEnGB is null) _localizationFileEnGB = new Dictionary<string, W40KRTLocalizationEntry>();
+            return new Dictionary<string, W40KRTLocalizationEntry>();
         }
 
         protected override BlueprintName ResolveName(BlueprintMetadataEntry entry)
         {
-            var localizationId = entry.Guid;
-            if (_blueprintAssetLookup.TryGetValue(entry.Guid, out var asset)) {
-                if (asset.Data?.DisplayName?.Shared?.StringKey?.HasValue() ?? false) {
-                    if (_localizationFileEnGB?.TryGetValue(asset.Data.DisplayName.Shared.StringKey, out var localizationEntry) == true)
-                        return new BlueprintName(((IBlueprintMetadataEntry)entry).Type, localizationEntry.Text, entry.Name);
-                }
-                if (asset.Data?.DisplayName?.Shared?.AssetGuid?.HasValue() ?? false) {
-                    localizationId = asset.Data.DisplayName.Shared.AssetGuid;
-                }
+            if (_localizedNames?.TryGetValue(entry.Guid, out var name) != true) {
+                name = _localizationFallback?.FindDisplayName(entry.Guid, _localizationFileEnGB);
             }
-            if (_displayNameLookup is object && _displayNameLookup.TryGetValue(localizationId, out var localization)) {
-                var language = localization.Languages.FirstOrDefault(l => l.Locale.IEq("enGB"));
-                if (language is object)
-                    return new BlueprintName(((IBlueprintMetadataEntry)entry).Type, language.Text, entry.Name);
-            }
-            return base.ResolveName(entry);
+            return name.HasValue() ? new BlueprintName(entry.Type, name, entry.Name) : base.ResolveName(entry);
         }
 
         public static BlueprintType AbilitiesUnlockTable { get; } = new BlueprintType("Abilities Unlock Table", "Warhammer.SpaceCombat.Blueprints.Progression.BlueprintAbilitiesUnlockTable, Code, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null");

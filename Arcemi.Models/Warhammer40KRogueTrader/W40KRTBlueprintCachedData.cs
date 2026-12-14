@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Arcemi.Models.Warhammer40KRogueTrader
@@ -25,7 +26,22 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             return BlueprintDataVersion == CurrentBlueprintDataVersion && TimestampUtc == timestampUtc;
         }
 
-        private const string FileName = "cache.blueprints.json";
+        internal string FindDisplayName(string id, IReadOnlyDictionary<string, W40KRTLocalizationEntry> locale)
+        {
+            if (BlueprintAssets?.TryGetValue(id, out var asset) == true) {
+                var shared = asset?.Data?.DisplayName?.Shared;
+                if (shared?.StringKey.HasValue() == true && locale?.TryGetValue(shared.StringKey, out var translation) == true
+                    && translation?.Text.HasValue() == true) {
+                    return translation.Text;
+                }
+                if (shared?.AssetGuid.HasValue() == true) id = shared.AssetGuid;
+            }
+            return DisplayNames?.TryGetValue(id, out var localization) == true
+                ? localization?.Languages?.FirstOrDefault(language => language.Locale.IEq("enGB"))?.Text
+                : null;
+        }
+
+        internal const string FileName = "cache.blueprints.json";
         internal static async Task<W40KRTBlueprintCachedData> LoadAsync(string workingDirectory)
         {
             try {

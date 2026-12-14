@@ -3,7 +3,6 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
@@ -13,7 +12,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public int PrefixLength => PayloadOffset - LengthOffset;
     }
 
-    internal sealed record OwlFactList(OwlFieldRange Manager, OwlFieldRange List, int Count)
+    internal sealed record OwlRecordList(OwlFieldRange Container, OwlFieldRange List, int Count)
     {
         public int CountOffset => List.PayloadOffset + 7;
     }
@@ -62,7 +61,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             }
         }
 
-        private uint NextId()
+        internal uint NextId()
         {
             while (_reservedIds.Contains(_nextId)) _nextId++;
             return _nextId++;
@@ -70,67 +69,71 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
         public byte[] Create(string owner, string id, string blueprint, string component, int rank, int step)
         {
+            return CreateFeature(owner, id, blueprint, step == 5 ? AttributeType : SkillType, component, rank);
+        }
+
+        internal const string FeatureBlueprintType = "Kingmaker.UnitLogic.Progression.Features.BlueprintFeature";
+
+        internal byte[] CreateFeature(string owner, string id, string blueprint, string blueprintType, string component, int rank)
+        {
             var blueprintObjectId = NextId();
-            var blueprintObject = Object(step == 5 ? AttributeType : SkillType, blueprintObjectId, String(blueprint));
-            var componentObject = Object("Kingmaker.EntitySystem.EntityFactComponentDelegate`1+ComponentRuntime[[Kingmaker.EntitySystem.Entities.BaseUnitEntity",
-                String(component));
-            var components = List("System.Collections.Generic.List`1[[Kingmaker.EntitySystem.EntityFactComponent", componentObject);
-            var child = Object("Kingmaker.EntitySystem.EntityFactRef", String(null), String(null));
-            var context = Object("Kingmaker.UnitLogic.Mechanics.MechanicsContext",
+            var blueprintObject = Object(blueprintType, blueprintObjectId, W40KDHOwlWriter.EncodeString(blueprint));
+            var components = component is null ? List("System.Collections.Generic.List`1[[Kingmaker.EntitySystem.EntityFactComponent")
+                : List("System.Collections.Generic.List`1[[Kingmaker.EntitySystem.EntityFactComponent",
+                    Object("Kingmaker.EntitySystem.EntityFactComponentDelegate`1+ComponentRuntime[[Kingmaker.EntitySystem.Entities.BaseUnitEntity",
+                        W40KDHOwlWriter.EncodeString(component)));
+            var context = Context(owner, id, blueprintObjectId);
+            var absentEnum = new byte[] { 13, 128, 0, 0 };
+            var param = Object("Kingmaker.UnitLogic.Levelup.Obsolete.Blueprints.Selection.FeatureParam", Null, absentEnum, absentEnum);
+
+            return Object("Kingmaker.UnitLogic.Feature", Null, components, Null, Null, W40KDHOwlWriter.EncodeString(id), blueprintObject,
+                Boolean(true), EmptyFactRef(), Null, context, Int32(rank), Boolean(false), param, Boolean(true), Boolean(false));
+        }
+
+        internal byte[] EmptyFactRef() =>
+            Object("Kingmaker.EntitySystem.EntityFactRef", W40KDHOwlWriter.EncodeString(null), W40KDHOwlWriter.EncodeString(null));
+
+        internal byte[] Context(string owner, string id, uint blueprintObjectId) =>
+            Object("Kingmaker.UnitLogic.Mechanics.MechanicsContext",
                 EntityRef(owner), EntityRef(owner), FactRef(owner, id), Null,
                 Object("Kingmaker.UnitLogic.Mechanics.MechanicsContext+SourceInfo", EntityRef(null), FactRef(null, null), Null, Null, Null, Null),
                 Object("Kingmaker.Utility.TargetWrapper", EntityRef(owner), Null, Null), Reference(blueprintObjectId),
                 Object("UnityEngine.Vector3", new byte[] { 8, 0, 0, 0, 0, 0 }, new byte[] { 8, 0, 0, 0, 0, 0 },
                     new byte[] { 8, 0, 0, 0, 0, 0 }), Boolean(false), Null);
-            var absentEnum = new byte[] { 13, 128, 0, 0 };
-            var param = Object("Kingmaker.UnitLogic.Levelup.Obsolete.Blueprints.Selection.FeatureParam", Null, absentEnum, absentEnum);
 
-            return Object("Kingmaker.UnitLogic.Feature", Null, components, Null, Null, String(id), blueprintObject,
-                Boolean(true), child, Null, context, Int32(rank), Boolean(false), param, Boolean(true), Boolean(false));
-        }
-
-        public static byte[] Insert(byte[] source, OwlFieldRange scene, IReadOnlyList<(OwlFactList Facts, byte[][] Items)> added)
+        public static byte[] Insert(byte[] source, OwlFieldRange scene, IReadOnlyList<(OwlRecordList Records, byte[][] Items)> added)
         {
             var changes = new List<(int Start, int End, byte[] Value)>();
             var sceneGrowth = 0;
-            foreach (var (facts, items) in added) {
+            foreach (var (records, items) in added) {
                 var itemBytes = items.SelectMany(item => item).ToArray();
-                var listLength = checked(facts.List.Length + itemBytes.Length);
-                var listPrefix = Length(listLength);
-                var managerLength = checked(facts.Manager.Length + itemBytes.Length + listPrefix.Length - facts.List.PrefixLength);
-                var managerPrefix = Length(managerLength);
-                sceneGrowth = checked(sceneGrowth + managerLength - facts.Manager.Length + managerPrefix.Length - facts.Manager.PrefixLength);
+                var listLength = checked(records.List.Length + itemBytes.Length);
+                var listPrefix = W40KDHOwlWriter.Length(listLength);
+                var managerLength = checked(records.Container.Length + itemBytes.Length + listPrefix.Length - records.List.PrefixLength);
+                var managerPrefix = W40KDHOwlWriter.Length(managerLength);
+                sceneGrowth = checked(sceneGrowth + managerLength - records.Container.Length + managerPrefix.Length - records.Container.PrefixLength);
 
-                changes.Add((facts.Manager.LengthOffset, facts.Manager.PayloadOffset, managerPrefix));
-                changes.Add((facts.List.LengthOffset, facts.List.PayloadOffset, listPrefix));
+                changes.Add((records.Container.LengthOffset, records.Container.PayloadOffset, managerPrefix));
+                changes.Add((records.List.LengthOffset, records.List.PayloadOffset, listPrefix));
                 var count = new byte[sizeof(int)];
-                BinaryPrimitives.WriteInt32LittleEndian(count, checked(facts.Count + items.Length));
-                changes.Add((facts.CountOffset, facts.CountOffset + sizeof(int), count));
-                changes.Add((facts.List.End, facts.List.End, itemBytes));
+                BinaryPrimitives.WriteInt32LittleEndian(count, checked(records.Count + items.Length));
+                changes.Add((records.CountOffset, records.CountOffset + sizeof(int), count));
+                changes.Add((records.List.End, records.List.End, itemBytes));
             }
-            changes.Add((scene.LengthOffset, scene.PayloadOffset, Length(checked(scene.Length + sceneGrowth))));
+            changes.Add((scene.LengthOffset, scene.PayloadOffset, W40KDHOwlWriter.Length(checked(scene.Length + sceneGrowth))));
 
-            using var output = new MemoryStream();
-            var position = 0;
-            foreach (var change in changes.OrderBy(change => change.Start)) {
-                if (change.Start < position) throw new InvalidDataException("Overlapping OWL fact edits.");
-                output.Write(source.AsSpan(position, change.Start - position));
-                output.Write(change.Value);
-                position = change.End;
-            }
-            output.Write(source.AsSpan(position));
-            return output.ToArray();
+            return W40KDHOwlWriter.ApplyEdits(source, changes);
         }
 
         private byte[] EntityRef(string owner) =>
-            Object("Kingmaker.EntitySystem.Entities.Base.EntityRef`1[[Kingmaker.EntitySystem.Entities.MechanicEntity", String(owner));
+            Object("Kingmaker.EntitySystem.Entities.Base.EntityRef`1[[Kingmaker.EntitySystem.Entities.MechanicEntity", W40KDHOwlWriter.EncodeString(owner));
 
         private byte[] FactRef(string owner, string id) =>
-            Object("Kingmaker.EntitySystem.EntityFactRef`1[[Kingmaker.UnitLogic.Mechanics.Facts.MechanicEntityFact", String(owner), String(id));
+            Object("Kingmaker.EntitySystem.EntityFactRef`1[[Kingmaker.UnitLogic.Mechanics.Facts.MechanicEntityFact", W40KDHOwlWriter.EncodeString(owner), W40KDHOwlWriter.EncodeString(id));
 
-        private byte[] Object(string type, params byte[][] fields) => Object(type, NextId(), fields);
+        internal byte[] Object(string type, params byte[][] fields) => Object(type, NextId(), fields);
 
-        private byte[] Object(string type, uint id, params byte[][] fields)
+        internal byte[] Object(string type, uint id, params byte[][] fields)
         {
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
@@ -145,31 +148,21 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             return stream.ToArray();
         }
 
-        private byte[] List(string type, byte[] item)
+        internal byte[] List(string type, params byte[][] items)
         {
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
             writer.Write((byte)2);
             writer.Write(NextId());
             writer.Write(_types[type].Id);
-            writer.Write(1);
-            writer.Write(item);
+            writer.Write(items.Length);
+            foreach (var item in items) writer.Write(item);
             return stream.ToArray();
         }
 
-        private static byte[] String(string value)
-        {
-            using var stream = new MemoryStream();
-            using var writer = new BinaryWriter(stream, Encoding.UTF8);
-            writer.Write((ushort)12);
-            writer.Write(value is not null);
-            if (value is not null) writer.Write(value);
-            return stream.ToArray();
-        }
+        internal static byte[] Boolean(bool value) => new byte[] { 11, 0, value ? (byte)1 : (byte)0 };
 
-        private static byte[] Boolean(bool value) => new byte[] { 11, 0, value ? (byte)1 : (byte)0 };
-
-        private static byte[] Int32(int value)
+        internal static byte[] Int32(int value)
         {
             var bytes = new byte[6];
             bytes[0] = 4;
@@ -177,7 +170,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             return bytes;
         }
 
-        private static byte[] Reference(uint id)
+        internal static byte[] Reference(uint id)
         {
             var bytes = new byte[5];
             bytes[0] = 1;
@@ -185,12 +178,5 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             return bytes;
         }
 
-        private static byte[] Length(int length)
-        {
-            using var stream = new MemoryStream();
-            using var writer = new BinaryWriter(stream);
-            writer.Write7BitEncodedInt(length);
-            return stream.ToArray();
-        }
     }
 }

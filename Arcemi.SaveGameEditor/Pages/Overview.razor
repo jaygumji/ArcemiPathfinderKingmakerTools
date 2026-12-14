@@ -105,12 +105,12 @@ else {
 
     private async Task ReloadFile()
     {
-        await State.ExecuteAsync(() => Session.Open(Session.Location.FilePath));
+        await State.ExecuteAsync(() => Session.OpenAsync(Session.Location.FilePath));
     }
 
     private async Task OpenBackupFile()
     {
-        await State.ExecuteAsync(() => Session.OpenBackup(Session.Location));
+        await State.ExecuteAsync(() => Session.OpenBackupAsync(Session.Location));
     }
 
 }

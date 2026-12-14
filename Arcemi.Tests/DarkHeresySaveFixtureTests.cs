@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace Arcemi.Tests
@@ -67,6 +68,219 @@ namespace Arcemi.Tests
             }
             Assert.Contains(document.Game.Party.Data.Properties.OfType<IGameDataInteger>(),
                 entry => entry.Label == "Current squad" && entry.Value == 3);
+        }
+
+        [Fact]
+        public async Task BetaAddsLocalizedItemsAndTalentsAndPreservesEquippedItems()
+        {
+            var path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_RECRUITED_SAVE");
+            var gameFolder = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_GAME_FOLDER");
+            if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(gameFolder)) return;
+
+            var directory = Directory.CreateTempSubdirectory();
+            var resources = GameDefinition.Warhammer40K_DarkHeresy.Resources;
+            try {
+                await resources.LoadGameFolderAsync(directory.FullName, gameFolder);
+                using var document = new SaveGameDocument(path);
+                var unit = document.Game.MainCharacter;
+                var epione = document.Game.Characters.Single(character => character.Name == "Epione Spes");
+                var inventory = Assert.Single(document.Game.SharedInventory.Sections);
+                var equipment = unit.Body.HandsEquipmentSets[0].Primary.ItemRef;
+                var originalItemCount = inventory.Items.Count;
+                var originalFeatCount = unit.Feats.Count;
+                var feat = Assert.Single(unit.Feats.AvailableEntries, entry => entry.DisplayName == "Combat Readiness");
+                Assert.False(unit.Feats.IsImportEnabled);
+                var talent = unit.Feats.AddByBlueprint(feat.Id);
+                epione.Feats.AddByBlueprint(feat.Id);
+                const string rapidFire = "1eab0084318a45239345a4aa6b9c3feb";
+                Assert.Contains(unit.Feats.AvailableEntries, entry => entry.Id == rapidFire && entry.DisplayName == "Rapid Fire");
+                unit.Feats.AddByBlueprint(rapidFire);
+                Assert.DoesNotContain(unit.Feats.AvailableEntries, entry => entry.Id == feat.Id);
+                Assert.Throws<ArgumentException>(() => unit.Feats.AddByBlueprint(feat.Id));
+
+                var medikit = inventory.Items.AddByBlueprint("10b3319b17334d089cdf1b53f08595d3");
+                Assert.Equal(1, medikit.Charges);
+                Assert.True(medikit.TrySetCount(3));
+                Assert.True(medikit.TrySetCharges(2));
+                Assert.False(inventory.CanAddBlueprint(Guid.NewGuid().ToString("N")));
+                var existingBlueprints = inventory.Items.Select(item => item.Blueprint).ToHashSet();
+                var catalogItems = inventory.AddableTypes.Where(type => type.DisplayName is "Armor" or "Weapon" or "Usable")
+                    .Select(type => inventory.GetAddableItems(type.FullName).First(entry => !existingBlueprints.Contains(entry.Id)))
+                    .Select(entry => inventory.Items.AddByBlueprint(entry.Id)).ToArray();
+                Assert.Equal(3, catalogItems.Length);
+                Assert.Equal(1, Assert.Single(catalogItems, item => item.Type == "Usable").Charges);
+
+                var target = Path.Combine(directory.FullName, "additions.zks");
+                document.Save(target, null);
+                var scrollOption = Assert.Single(inventory.GetAddableItems(null), entry => entry.DisplayName == "Consecrated Scrolls");
+                var newItemOption = inventory.GetAddableItems(scrollOption.Type.FullName)
+                    .First(entry => !existingBlueprints.Contains(entry.Id));
+                var newItem = inventory.Items.AddByBlueprint(newItemOption.Id);
+                document.Save(target, null);
+
+                using var reopened = new SaveGameDocument(target);
+                var savedUnit = reopened.Game.MainCharacter;
+                var savedInventory = Assert.Single(reopened.Game.SharedInventory.Sections);
+                Assert.Equal(originalItemCount + 2 + catalogItems.Length, savedInventory.Items.Count);
+                foreach (var item in catalogItems) {
+                    Assert.Contains(savedInventory.Items, entry => entry.UniqueId == item.UniqueId && entry.Blueprint == item.Blueprint);
+                }
+                var kit = Assert.Single(savedInventory.Items, item => item.UniqueId == medikit.UniqueId);
+                Assert.Equal(medikit.Blueprint, kit.Blueprint);
+                Assert.Equal(3, kit.Count);
+                Assert.Equal(2, kit.Charges);
+                Assert.Contains(savedInventory.Items, item => item.UniqueId == newItem.UniqueId && item.Blueprint == newItem.Blueprint);
+                Assert.Equal(equipment, savedUnit.Body.HandsEquipmentSets[0].Primary.ItemRef);
+                Assert.NotNull(reopened.Game.SharedInventory.FindEquipped(equipment));
+                Assert.Equal(originalFeatCount + 2, savedUnit.Feats.Count);
+                Assert.Contains(savedUnit.Feats, entry => entry.Blueprint == rapidFire && entry.Rank == 1);
+                Assert.Equal(1, Assert.Single(savedUnit.Feats, entry => entry.Blueprint == talent.Blueprint).Rank);
+                Assert.Contains(reopened.Game.Characters.Single(character => character.UniqueId == epione.UniqueId).Feats,
+                    entry => entry.Blueprint == talent.Blueprint);
+                using var archive = ZipFile.OpenRead(target);
+                var manifest = Encoding.UTF8.GetString(ReadEntry(archive.GetEntry("checksums")));
+                Assert.Contains("party.owl: " + GameChecksumText(ReadEntry(archive.GetEntry("party.owl"))) + "\n", manifest);
+            }
+            finally {
+                await resources.LoadGameFolderAsync(directory.FullName, null);
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void BetaCharacterRenamesPreserveCampaignAndOtherPartyEdits()
+        {
+            var path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_RECRUITED_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            using var document = new SaveGameDocument(path);
+            var aria = document.Game.MainCharacter;
+            var epione = document.Game.Characters.Single(unit => unit.Name == "Epione Spes");
+            var originalAriaName = aria.CustomName;
+            var originalEpioneName = epione.CustomName;
+            var gameId = document.Header.GameId;
+            var experience = aria.Progression.Experience;
+
+            Assert.True(aria.CanRename);
+            Assert.True(epione.CanRename);
+
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                var target = Path.Combine(directory.FullName, "renamed.zks");
+                aria.CustomName = "Ária " + new string('界', 42);
+                epione.CustomName = "Épione";
+                aria.Progression.Experience = experience + 100;
+                document.Save(target, null);
+
+                using (var reopened = new SaveGameDocument(target)) {
+                    Assert.Equal(aria.CustomName, reopened.Game.MainCharacter.Name);
+                    Assert.Equal(aria.CustomName, reopened.Header.PlayerCharacterName);
+                    Assert.Equal(gameId, reopened.Header.GameId);
+                    Assert.Equal(aria.Progression.Experience, reopened.Game.MainCharacter.Progression.Experience);
+                    Assert.Equal(epione.CustomName, reopened.Game.Characters.Single(unit => unit.UniqueId == epione.UniqueId).Name);
+                    Assert.Contains(reopened.Game.Characters, unit => unit.Name == "Haymar Devos");
+                }
+
+                aria.CustomName = "ária";
+                epione.CustomName = originalEpioneName;
+                document.Save(target, null);
+                using (var reopened = new SaveGameDocument(target)) {
+                    Assert.Equal(aria.CustomName, reopened.Header.PlayerCharacterName);
+                    Assert.Equal("Epione Spes", reopened.Game.Characters.Single(unit => unit.UniqueId == epione.UniqueId).Name);
+                }
+                using (var archive = ZipFile.OpenRead(target)) {
+                    var manifest = Encoding.UTF8.GetString(ReadEntry(archive.GetEntry("checksums")));
+                    Assert.Contains("party.owl: " + GameChecksumText(ReadEntry(archive.GetEntry("party.owl"))) + "\n", manifest);
+                }
+
+                aria.CustomName = originalAriaName;
+                aria.Progression.Experience = experience;
+                document.Save(target, null);
+                using var original = ZipFile.OpenRead(path);
+                using var restored = ZipFile.OpenRead(target);
+                foreach (var entry in original.Entries.Where(entry => entry.FullName != "header.json")) {
+                    Assert.Equal(ReadEntry(entry), ReadEntry(restored.GetEntry(entry.FullName)));
+                }
+                Assert.Equal(originalAriaName, SaveGameFile.ReadHeader(target).PlayerCharacterName);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void BetaExperienceAndRespecEditsPersistAcrossSaves()
+        {
+            var path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_RECRUITED_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            using var document = new SaveGameDocument(path);
+            var aria = document.Game.MainCharacter;
+            var epione = document.Game.Characters.Single(unit => unit.Name == "Epione Spes");
+            var originalExperience = aria.Progression.Experience;
+            var epioneExperience = epione.Progression.Experience;
+            var level = aria.Progression.CurrentLevel;
+            var (count, extra) = Respec(aria);
+            var originalCount = count.Value;
+            var originalExtra = extra.Value;
+            var newExperience = originalExperience + 1000;
+            var newEpioneExperience = epioneExperience + 100;
+            var newCount = originalCount == 0 ? 1 : 0;
+
+            Assert.Equal(originalExperience, aria.Progression.MinimumExperience);
+            Assert.False(aria.Progression.IsExperienceReadOnly);
+            Assert.False(epione.Progression.IsExperienceReadOnly);
+            Assert.True(aria.Progression.IsLevelReadOnly);
+            Assert.False(count.IsReadOnly);
+            Assert.False(extra.IsReadOnly);
+            aria.Progression.Experience = originalExperience - 1;
+            count.Value = -1;
+            Assert.Equal(originalExperience, aria.Progression.Experience);
+            Assert.Equal(originalCount, count.Value);
+
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                var target = Path.Combine(directory.FullName, "progression.zks");
+                aria.Progression.Experience = newExperience;
+                epione.Progression.Experience = newEpioneExperience;
+                Assert.Equal(newExperience, Stat(aria, "Experience").Value);
+                document.Save(target, null);
+
+                count.Value = newCount;
+                extra.Value = !originalExtra;
+                document.Save(target, null);
+                using (var reopened = new SaveGameDocument(target)) {
+                    var updatedAria = reopened.Game.MainCharacter;
+                    Assert.Equal(newExperience, updatedAria.Progression.Experience);
+                    Assert.Equal(level, updatedAria.Progression.CurrentLevel);
+                    Assert.Equal(newEpioneExperience, reopened.Game.Characters.Single(unit => unit.Name == epione.Name).Progression.Experience);
+                    var (updatedCount, updatedExtra) = Respec(updatedAria);
+                    Assert.Equal(newCount, updatedCount.Value);
+                    Assert.Equal(!originalExtra, updatedExtra.Value);
+                }
+                var changedBytes = CountChangedBytes(originalExperience, newExperience)
+                    + CountChangedBytes(epioneExperience, newEpioneExperience) + CountChangedBytes(originalCount, newCount) + 1;
+                CompareOwlArchives(path, target, changedBytes, playerChanged: false);
+
+                aria.Progression.Experience = originalExperience;
+                epione.Progression.Experience = epioneExperience;
+                count.Value = originalCount;
+                extra.Value = originalExtra;
+                document.Save(target, null);
+                CompareArchives(path, target, expectChanges: false);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+
+            static int CountChangedBytes(int previous, int current) => BitConverter.GetBytes(previous)
+                .Zip(BitConverter.GetBytes(current)).Count(pair => pair.First != pair.Second);
+
+            static (IGameDataInteger Count, IGameDataBoolean Extra) Respec(IGameUnitModel unit)
+            {
+                var respec = Assert.Single(unit.Overview.Properties.OfType<IGameDataObject>(), row => row.Name == "Respecs");
+                return (Assert.Single(respec.Properties.OfType<IGameDataInteger>()), Assert.Single(respec.Properties.OfType<IGameDataBoolean>()));
+            }
         }
 
         [Fact]
@@ -350,6 +564,13 @@ namespace Arcemi.Tests
                 Assert.True(skill.TrySetValue(0));
                 document.Save(target, null);
                 CompareArchives(path, target, expectChanges: false);
+
+                Assert.True(capital.TrySetValue(5));
+                document.Game.MainCharacter.CustomName = "Aria Van Holt";
+                document.Save(target, null);
+                using var renamed = new SaveGameDocument(target);
+                Assert.Equal("Aria Van Holt", renamed.Game.MainCharacter.Name);
+                Assert.Equal(5, Stat(renamed.Game.MainCharacter, "Strength").Value);
             }
             finally {
                 directory.Delete(recursive: true);

@@ -71,8 +71,15 @@
 @if (Unit.Progression.IsSupported){
     <div class="row">
         <div class="col-md-4 form-group">
-            <label class="form-label">Experience</label>
-            <input class="form-control" type="number" readonly="@Unit.Progression.IsExperienceReadOnly" @bind="@Unit.Progression.Experience" />
+            <label class="form-label">
+                Experience
+                @if (Unit.Progression.MinimumExperience.HasValue) {
+                    <Help Size="ElementSize.Small">
+                        Increase experience to unlock level-ups in the game.
+                    </Help>
+                }
+            </label>
+            <input class="form-control" type="number" readonly="@Unit.Progression.IsExperienceReadOnly" min="@Unit.Progression.MinimumExperience" @bind="@Unit.Progression.Experience" />
         </div>
         <div class="col-md-2 form-group">
             <label class="form-label">

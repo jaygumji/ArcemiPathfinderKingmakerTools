@@ -27,6 +27,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             {"df761ea549574f888876390dfd2292aa", "" }, // Master_ExperimentalServitor_PetUnit
             {"c3128c02ae674a8cabe2dfff081449ad", "64c01932603e419585d9bfa92b8ba367" }, // Glaito_Cybermastiff_PetUnit
             {"a699795d21f74159abb00f9a217fa97d", "d78de329292a47e4a439ef463b826a52" }, // Unit = SolomorneCompanion, Portrait = SolomorneAnthar
+            {W40KRTCharacterSelection.StellaBlueprint, "dcfd522352de4c7892ff4d6882c232ab" }, // StellaHood
             {"51604d37ac0e499da70e2c4a4f086066", "295917ceecac418bbac0a508b12d8d2d" }, // Unit = AbelardCompanion, Portrait = Abeliard_Portrait
         };
 

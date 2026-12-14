@@ -40,7 +40,7 @@ namespace Arcemi.Models
             {
                 return new ActivatableAbilityFactItemModel(accessor);
             }
-            if (string.Equals(type, EtudeFactItemModel.TypeRef, System.StringComparison.Ordinal)) {
+            if (string.Equals(type, EtudeFactItemModel.TypeRef, StringComparison.Ordinal)) {
                 return new EtudeFactItemModel(accessor);
             }
             if (string.Equals(type, W40KRTFeatFactItemModel.TypeRef, StringComparison.Ordinal)) {

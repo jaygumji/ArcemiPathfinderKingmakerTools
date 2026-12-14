@@ -6,6 +6,7 @@
         public string Guid { get; set; }
         public string TypeFullName { get; set; }
         public string Path { get; set; }
+        public bool IsLegacy { get; set; }
 
         string IBlueprintMetadataEntry.Id => Guid;
 

@@ -62,6 +62,83 @@ namespace Arcemi.Tests.W40KRT
             Assert.Single(facts.Single(f => f.Blueprint == "shared").GetAccessor().UnderlyingObject["m_Sources"]);
         }
 
+        [Fact]
+        public void StellaKeepsHerMiraculistOriginWhenSwitchingFromAndBackToZealot()
+        {
+            const string chargen = "68eaf96bad9748739ca44fedc7b5c7c4";
+            const string occupation = "ff001e095e7240ac99b40ceb2bdadf0a";
+            const string tierOne = "f889a299ac7746cfb9b59438fc79018e";
+            const string stella = "749a845097f94b0186c2a30db8ce620f";
+            const string miraculist = "08082ac19aad440e846d629c2e05bc92";
+            const string innate = "c00ac521d3804e03b9e97c108e572c79";
+            const string zealot = "00132e45df4d459b89cf18f87d689607";
+            const string path = "0c0b6f27111c43028e7d2a63da34cccd";
+            const string throwFeat = "06314019c38e4cd982fa98628198b935";
+            const string echo = "4ca34993d30e42589dd6a49fc33ff253";
+            const string ultimate = "129cddc923af40339ed62e148387b371";
+            const string ascension = "57480e07346147579f77e7056b329318";
+            const string soldier = "567936698f674003bba05fa02e7130ae";
+            const string throwAbility = "e68ac4d106ab4202bcc9f518cbb3b4f2";
+            var originGrant = Grant("origin");
+            originGrant["m_FactRef"]["EntityId"] = "companion";
+            var throwGrant = Grant("throw");
+            throwGrant["m_FactRef"]["EntityId"] = "companion";
+            using var file = new RogueTraderSave(new JArray(
+                Choice(chargen, 0, occupation, miraculist),
+                Choice(chargen, 0, tierOne, zealot)),
+                new JArray(Feature(miraculist, "origin"), Feature(innate, "innate", originGrant),
+                    Feature(zealot, "marker"), Feature(path, "zealot", rank: 4),
+                    Feature(throwFeat, "throw", PathSource(path, 1, 1)), Feature(echo, "echo", PathSource(path, 1, 1)),
+                    Feature(ultimate, "ultimate", PathSource(path, 4, 1)), Feature(ascension, "ascension"),
+                    Ability(throwAbility, "throw-ability", throwGrant)),
+                level: 4, companion: true, blueprint: stella);
+
+            var unit = file.Document.Game.Characters.Last();
+            var origin = unit.Progression.Selections.Single(selection => selection.Name == "Occupation");
+            Assert.True(origin.IsReadOnly);
+            origin.Feature = "d840a5dc947546e0b4ac939287191fd8";
+            Assert.Equal(miraculist, origin.Feature);
+
+            var archetype = unit.Progression.Selections.Single(selection => selection.Feature == zealot);
+            unit.Progression.CurrentLevel = 3;
+            Assert.DoesNotContain(unit.Feats, feat => feat.Blueprint == ultimate);
+
+            archetype.Feature = soldier;
+            Assert.Equal(1, unit.Progression.CurrentLevel);
+            Assert.Equal(500, unit.Progression.Experience);
+            Assert.DoesNotContain(unit.Feats, feat => new[] { zealot, path, throwFeat, echo, ascension }.Contains(feat.Blueprint));
+            Assert.DoesNotContain(unit.Abilities, ability => ability.Blueprint == throwAbility);
+            Assert.Contains(unit.Feats, feat => feat.Blueprint == innate);
+
+            archetype.Feature = zealot;
+            using var reopened = file.Reopen();
+            var restored = reopened.Game.Characters.Last();
+            Assert.Contains(restored.Progression.Selections, selection => selection.Feature == zealot);
+            foreach (var blueprint in new[] { miraculist, innate, path, throwFeat, echo, ascension }) {
+                Assert.Single(restored.Feats, feat => feat.Blueprint == blueprint);
+            }
+        }
+
+        [Fact]
+        public void RepairingStellasMissingSelectionsRestoresHerMiraculistAndZealotChoices()
+        {
+            const string stella = "749a845097f94b0186c2a30db8ce620f";
+            const string miraculist = "08082ac19aad440e846d629c2e05bc92";
+            const string zealot = "00132e45df4d459b89cf18f87d689607";
+            const string path = "0c0b6f27111c43028e7d2a63da34cccd";
+            using var file = new RogueTraderSave(new JArray(),
+                new JArray(Feature(miraculist, "origin"), Feature(path, "zealot", rank: 4)),
+                level: 4, companion: true, blueprint: stella);
+            var unit = file.Document.Game.Characters.Last();
+            Assert.True(unit.Progression.IsSelectionsRepairable);
+
+            unit.Progression.RepairSelections();
+            Assert.Contains(unit.Progression.Selections, selection => selection.IsReadOnly && selection.Feature == miraculist);
+            Assert.Contains(unit.Progression.Selections, selection => selection.Feature == zealot);
+            Assert.Equal(4, unit.Progression.CurrentLevel);
+            Assert.Single(unit.Feats, feat => feat.Blueprint == miraculist);
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -147,7 +224,7 @@ namespace Arcemi.Tests.W40KRT
         {
             private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
 
-            public RogueTraderSave(JArray selections, JArray facts, int level, JArray inventory = null, bool companion = false)
+            public RogueTraderSave(JArray selections, JArray facts, int level, JArray inventory = null, bool companion = false, string blueprint = null)
             {
                 var source = Path.Combine(_directory.FullName, "source.zks");
                 using (var archive = ZipFile.Open(source, ZipArchiveMode.Create)) {
@@ -170,9 +247,15 @@ namespace Arcemi.Tests.W40KRT
                     if (companion) {
                         unit = unit.DeepClone();
                         unit["UniqueId"] = "companion";
-                        ((JArray)unit["Parts"]["Container"]).RemoveAt(1);
+                        unit["$type"] = "Kingmaker.EntitySystem.Entities.UnitEntity, Code";
+                        var parts = (JArray)unit["Parts"]["Container"];
+                        parts.RemoveAt(1);
+                        parts.Add(JObject.Parse("""
+                            {"$type":"Kingmaker.UnitLogic.Parts.UnitPartCompanion, Code","State":"InParty"}
+                            """));
                         units.Add(unit);
                     }
+                    if (blueprint is not null) unit["Blueprint"] = blueprint;
                     unit["Facts"]["m_Facts"] = facts;
                     var progression = unit["Parts"]["Container"][0];
                     progression["CharacterLevel"] = level;

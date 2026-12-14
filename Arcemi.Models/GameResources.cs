@@ -26,9 +26,13 @@ namespace Arcemi.Models
             Mappings = new Mappings(game);
         }
 
-        public async Task LoadGameFolderAsync(string workingDirectory, string gameFolder)
+        public async Task LoadGameFolderAsync(string workingDirectory, string gameFolder, bool rebuildLocalizationCache = false,
+            Action<BlueprintLoadStage> reportProgress = null)
         {
-            await Blueprints.SetupAsync(new BlueprintProviderSetupArgs(Game, workingDirectory, gameFolder));
+            await Blueprints.SetupAsync(new BlueprintProviderSetupArgs(Game, workingDirectory, gameFolder) {
+                RebuildLocalizationCache = rebuildLocalizationCache,
+                ReportProgress = reportProgress
+            });
             if (BlueprintsArchive is object) BlueprintsArchive.Dispose();
             BlueprintsArchive = new GameBlueprintsArchive(gameFolder, this);
             _weaponEnchantments = null;

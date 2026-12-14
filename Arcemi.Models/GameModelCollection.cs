@@ -25,6 +25,7 @@ namespace Arcemi.Models
         int IndexOf(T model);
 
         bool IsAddEnabled { get; }
+        bool IsImportEnabled => IsAddEnabled;
         bool IsRemoveEnabled { get; }
     }
     public class GameModelCollectionProjection<TIn, TOut> : IGameModelCollection<TOut>
@@ -186,7 +187,7 @@ namespace Arcemi.Models
         bool IGameModelCollection.Remove(object model) => Remove((TGameModel)model);
         public bool Remove(TGameModel model)
         {
-            if (_inner.Remove(model)) {
+            if (IsRemoveEnabled && _inner.Remove(model)) {
                 writer.Remove(new RemoveCollectionItemArgs<TGameModel>(model));
                 return true;
             }
@@ -195,7 +196,7 @@ namespace Arcemi.Models
 
         public void Clear()
         {
-            while (_inner.Count > 0) {
+            while (IsRemoveEnabled && _inner.Count > 0) {
                 var model = _inner[0];
                 Remove(model);
             }
@@ -207,6 +208,7 @@ namespace Arcemi.Models
         }
 
         public bool IsAddEnabled => writer is object && writer.IsAddEnabled;
+        public bool IsImportEnabled => false;
         public bool IsRemoveEnabled => writer is object && writer.IsRemoveEnabled;
 
         public TGameModel AddByCode(string code)

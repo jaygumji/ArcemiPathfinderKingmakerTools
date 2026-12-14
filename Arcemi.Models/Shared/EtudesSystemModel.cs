@@ -10,6 +10,7 @@ namespace Arcemi.Models
         public ListAccessor<KeyValuePairModel<string>> EtudesData => A.List("m_EtudesData", a => new KeyValuePairModel<string>(a));
         public PartsContainerModel Parts => A.Object(factory: a => new PartsContainerModel(a));
         public FactsContainerModel Facts => A.Object(factory: a => new FactsContainerModel(a));
+
     }
     public static class EtudeStates
     {

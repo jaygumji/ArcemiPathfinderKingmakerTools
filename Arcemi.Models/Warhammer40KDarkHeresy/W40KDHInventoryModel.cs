@@ -9,19 +9,60 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
     internal sealed class W40KDHInventoryModel : IGameInventoryModel, IGameItemSection
     {
         private readonly InventoryItem[] _items;
+        private readonly List<(InventoryItem Item, W40KDHItemTemplate Template, string FactId)> _added = new();
+        private readonly Dictionary<string, W40KDHItemTemplate> _templates = new(StringComparer.OrdinalIgnoreCase);
+        private int _savedAdditionCount;
+        private readonly IGameResourcesProvider _resources;
+        internal OwlRecordList Records { get; }
         private readonly IReadOnlyDictionary<string, IGameItemEntry> _itemsById;
 
-        public W40KDHInventoryModel(string name, W40KDHInventoryData data, IGameResourcesProvider resources, bool writable)
+        public W40KDHInventoryModel(string name, W40KDHInventoryData data, IGameResourcesProvider resources, bool writable,
+            IReadOnlyDictionary<string, OwlWritableType> types = null)
         {
+            _resources = resources;
             Name = name;
+            Records = writable ? data?.Records : null;
             IsSupported = data is not null;
             Sections = IsSupported ? new IGameItemSection[] { this } : Array.Empty<IGameItemSection>();
             _items = data is null ? Array.Empty<InventoryItem>() : CreateItems(data, resources, writable);
             _itemsById = _items.Where(item => item.UniqueId.HasValue()).GroupBy(item => item.UniqueId, StringComparer.Ordinal)
                 .Where(group => group.Count() == 1)
                 .ToDictionary(group => group.Key, group => (IGameItemEntry)group.Single(), StringComparer.Ordinal);
+            var writer = GameModelCollectionWriter<IGameItemEntry>.ReadOnly;
+            if (Records is not null) {
+                foreach (var template in data.Items.Select(item => item.Template).OfType<W40KDHItemTemplate>()
+                    .Where(template => W40KDHOwlItemWriter.Supports(types, template))
+                    .GroupBy(template => template.Blueprint, StringComparer.OrdinalIgnoreCase)
+                    .Select(group => group.MaxBy(template => template.Charges) with {
+                        Stackable = group.Any(template => template.Stackable)
+                    })) {
+                    _templates.TryAdd(template.Blueprint, template);
+                }
+                var addable = (resources.Blueprints as W40KDHBlueprintProvider)?.AddableItems ?? Array.Empty<BlueprintMetadataEntry>();
+                foreach (var metadata in addable) {
+                    var blueprintType = W40KDHBlueprintProvider.GetRuntimeType(metadata);
+                    var itemType = W40KDHOwlItemWriter.GetItemType(blueprintType);
+                    // Match Rogue Trader's default when this save has no observed charge count.
+                    var charges = itemType == W40KDHOwlItemWriter.UsableItemType ? 1 : 0;
+                    var template = new W40KDHItemTemplate(metadata.Guid, blueprintType, itemType, charges, data.ForceStackable);
+                    if (W40KDHOwlItemWriter.Supports(types, template)) _templates.TryAdd(metadata.Guid, template);
+                }
+                if (_templates.Count > 0) writer = new W40KDHAdditionWriter<IGameItemEntry>(_ => _catalog, Add);
+            }
+            _catalog = _templates.Values.Select(template => {
+                var label = template.ItemType switch {
+                    W40KDHOwlItemWriter.SimpleItemType => "General",
+                    W40KDHOwlItemWriter.UsableItemType => "Usable",
+                    W40KDHOwlItemWriter.ArmorItemType => "Armor",
+                    W40KDHOwlItemWriter.WeaponItemType => "Weapon",
+                    _ => throw new NotSupportedException()
+                };
+                var type = new BlueprintType(label, template.ItemType);
+                return W40KDHAdditionWriter<IGameItemEntry>.Metadata(template.Blueprint, resources.Blueprints.GetNameOrBlueprint(template.Blueprint), type);
+            }).ToArray();
+            AddableTypes = _catalog.Select(entry => entry.Type).Distinct().OrderBy(type => type.DisplayName).ToArray();
             Items = IsSupported
-                ? new GameModelCollection<IGameItemEntry>(_items, GameModelCollectionWriter<IGameItemEntry>.ReadOnly)
+                ? new GameModelCollection<IGameItemEntry>(_items, writer)
                 : GameModelCollection<IGameItemEntry>.Empty;
         }
 
@@ -29,12 +70,43 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public bool IsSupported { get; }
         public IReadOnlyList<IGameItemSection> Sections { get; }
         public IGameModelCollection<IGameItemEntry> Items { get; }
-        public IReadOnlyList<BlueprintType> AddableTypes { get; } = Array.Empty<BlueprintType>();
-        internal bool CanEdit => _items.Any(item => item.CanEditQuantity || item.CanEditCharges);
-        internal bool HasChanges => _items.Any(item => item.HasChanges);
+        private readonly IBlueprintMetadataEntry[] _catalog;
+        public IReadOnlyList<BlueprintType> AddableTypes { get; }
+        internal bool CanEdit => Items.IsAddEnabled || _items.Any(item => item.CanEditQuantity || item.CanEditCharges);
+        internal bool HasChanges => _items.Any(item => item.HasChanges) || _added.Count != _savedAdditionCount
+            || _added.Any(addition => addition.Item.HasChanges);
+        internal bool HasAdditions => _added.Count > 0;
 
         public IGameItemEntry FindEquipped(object itemRef) => itemRef is string id ? _itemsById.GetValueOrDefault(id) : null;
-        public IEnumerable<IBlueprintMetadataEntry> GetAddableItems(string typeFullName) => Array.Empty<IBlueprintMetadataEntry>();
+        public bool CanAddBlueprint(string blueprint) => blueprint is not null && _templates.ContainsKey(blueprint);
+        public IEnumerable<IBlueprintMetadataEntry> GetAddableItems(string typeFullName) =>
+            string.IsNullOrEmpty(typeFullName) ? _catalog : _catalog.Where(entry => entry.Type.FullName == typeFullName);
+
+        private IGameItemEntry Add(string blueprint)
+        {
+            if (!CanAddBlueprint(blueprint)) throw new ArgumentException("This item cannot be added to this Dark Heresy save.", nameof(blueprint));
+            var template = _templates[blueprint];
+            var item = new InventoryItem(new W40KDHItem(Guid.NewGuid().ToString("N"), template.Blueprint, template.ItemType,
+                1, null, template.Charges, null), Items.Count, _resources, template.Stackable, template.Charges > 0,
+                template.Stackable, template.Charges > 0);
+            _added.Add((item, template, Guid.NewGuid().ToString("N")));
+            return item;
+        }
+
+        internal byte[][] CreateAdditions(W40KDHOwlFeatureWriter writer) => _added.Select(addition =>
+            W40KDHOwlItemWriter.Create(writer, addition.Template, addition.Item.UniqueId, addition.FactId,
+                addition.Item.Count, addition.Item.Charges)).ToArray();
+
+        internal void VerifyAdditions(W40KDHInventoryData data)
+        {
+            foreach (var (item, _, _) in _added) {
+                if (data?.Items.SingleOrDefault(candidate => candidate.Id == item.UniqueId) is not { } reopened
+                    || reopened.Blueprint != item.Blueprint || reopened.Type != item.ItemType
+                    || reopened.Count != item.Count || reopened.Charges != item.Charges) {
+                    throw new InvalidDataException("The new OWL item did not round-trip.");
+                }
+            }
+        }
 
         internal void WriteTo(byte[] entry)
         {
@@ -44,6 +116,8 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         internal void AcceptChanges()
         {
             foreach (var item in _items) item.AcceptChanges();
+            foreach (var addition in _added) addition.Item.AcceptChanges();
+            _savedAdditionCount = _added.Count;
         }
 
         private static InventoryItem[] CreateItems(W40KDHInventoryData data, IGameResourcesProvider resources, bool writable)
@@ -101,6 +175,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             public string Blueprint => _item.Blueprint;
             public string UniqueId => _item.Id;
             public string Type { get; }
+            internal string ItemType => _item.Type;
             public string Description => string.Empty;
             public int Index { get; }
             public bool IsChargable { get; }

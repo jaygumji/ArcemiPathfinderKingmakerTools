@@ -13,11 +13,15 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             Ref = selection;
             Name = NameWithout(Res.Blueprints.GetNameOrBlueprint(Ref.Selection), "Selection");
             if (W40KRTCharacterSelection.TryGet(Ref.Selection, out var sel)) {
-                Options = new List<BlueprintOption>(sel.Options);
+                IsReadOnly = sel == W40KRTCharacterSelection.Occupation
+                    && (owner.Blueprint.Eq(W40KRTCharacterSelection.StellaBlueprint) || Feature.Eq(W40KRTCharacterSelection.Miraculist.Id));
+                Options = sel.Options.Where(option => IsReadOnly ? option.Id.Eq(Feature) : option != W40KRTCharacterSelection.Miraculist)
+                    .Cast<BlueprintOption>().ToList();
                 Name = sel.Name;
             }
             else if (Ref.Selection.Eq(W40KRTArchetypes.Tier1.SelectionId)) { // Career Path
-                Options = new List<BlueprintOption>(W40KRTArchetypes.Tier1.SelectionOptions);
+                Options = W40KRTArchetypes.Tier1.SelectionOptions.Where(option => !option.Id.Eq(W40KRTArchetypes.ZealotSelection)
+                    || Feature.Eq(option.Id) || Res.Blueprints.IsEmpty || Res.Blueprints.TryGet(W40KRTArchetypes.ZealotPath, out _)).ToList();
             }
             else {
                 Options = new List<BlueprintOption>();
@@ -48,13 +52,20 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             get => Ref.Selection.Eq(W40KRTForgeWorldAugments.Selection)
                 ? W40KRTForgeWorldAugments.CanonicalChoice(Ref.Feature) : Ref.Feature;
             set {
+                if (IsReadOnly) return;
                 if (Ref.Selection.Eq(W40KRTArchetypes.Tier1.SelectionId)) {
-                    if (Ref.Feature.Eq(value)) return;
+                    if (Ref.Feature.Eq(value) || !Options.Any(option => option.Id.Eq(value))) return;
                     var type = W40KRTArchetypes.Tier1.Get(value);
                     if (type is null) return;
 
                     Owner.Progression.CurrentLevel = 1;
                     var tier = W40KRTArchetypes.Tier1;
+                    var previous = tier.Get(Ref.Feature);
+                    if (previous?.CareerPathId == W40KRTArchetypes.ZealotPath) {
+                        var automatic = W40KRTProgressionFacts.GetAutomaticFeatures(previous.CareerPathId, 1)
+                            ?? previous.KeystoneAbilityIds;
+                        W40KRTProgressionFacts.RemovePathRank(Owner, previous.CareerPathId, 1, automatic);
+                    }
                     var oldFeats = tier.Types.SelectMany(t => t.KeystoneAbilityIds
                         .Concat(t.AutomaticFeats.Select(f => f.Id))
                         .Append(t.CareerPathId).Append(t.SelectionId)).ToHashSet(StringComparer.Ordinal);

@@ -138,6 +138,7 @@ namespace Arcemi.Models
         {
             await OnBeforeSetupAsync(args);
 
+            args.ReportProgress?.Invoke(BlueprintLoadStage.ReadingCatalog);
             var cheatdataPath = args.GameFolder.HasValue()
                 ? Path.Combine(args.GameFolder, "Bundles", "cheatdata.json")
                 : null;
@@ -158,6 +159,7 @@ namespace Arcemi.Models
             using (var jsonReader = new JsonTextReader(reader)) {
                 cheatdata = serializer.Deserialize<BlueprintMetadataContainer>(jsonReader);
             }
+            await OnBeforeSetEntriesAsync(args, cheatdata.Entries);
             SetEntries(cheatdata.Entries);
 
             await OnAfterSetupAsync(args);
@@ -169,7 +171,17 @@ namespace Arcemi.Models
         }
 
         protected virtual Task OnBeforeSetupAsync(BlueprintProviderSetupArgs args) { return Task.CompletedTask; }
+        protected virtual Task OnBeforeSetEntriesAsync(BlueprintProviderSetupArgs args, IReadOnlyList<BlueprintMetadataEntry> entries) => Task.CompletedTask;
         protected virtual Task OnAfterSetupAsync(BlueprintProviderSetupArgs args) { return Task.CompletedTask; }
+    }
+
+    public enum BlueprintLoadStage
+    {
+        ReadingCatalog,
+        ReadingLocalizationCache,
+        IndexingGameAssets,
+        ReadingModdingData,
+        WritingLocalizationCache
     }
 
     public class BlueprintProviderSetupArgs
@@ -184,5 +196,7 @@ namespace Arcemi.Models
         public GameDefinition Game { get; }
         public string WorkingDirectory { get; }
         public string GameFolder { get; }
+        public bool RebuildLocalizationCache { get; init; }
+        public Action<BlueprintLoadStage> ReportProgress { get; init; }
     }
 }

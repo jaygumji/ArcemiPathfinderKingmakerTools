@@ -1,5 +1,6 @@
 ﻿using Arcemi.Models;
 using System;
+using System.Threading.Tasks;
 
 namespace Arcemi.SaveGameEditor.Models
 {
@@ -25,9 +26,9 @@ namespace Arcemi.SaveGameEditor.Models
         string BackupPath { get; }
         IGameAccessor Game { get; }
 
-        void OpenBackup(SaveFileLocation loc);
-        void Open(string path, string originalPath = null);
-        void Restore();
+        Task OpenBackupAsync(SaveFileLocation loc);
+        Task OpenAsync(string path, string originalPath = null);
+        Task RestoreAsync();
         void Save(SaveFileLocation location);
     }
 }

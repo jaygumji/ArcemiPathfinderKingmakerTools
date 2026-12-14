@@ -10,7 +10,7 @@
         public static GameDefinition Warhammer40K_DarkHeresy { get; } = new GameDefinition("W40KDH", "Warhammer 40K Dark Heresy",
             "WHDH",
             "Warhammer 40,000 Dark Heresy Playtest",
-            new EmptyBlueprintTypeProvider(), steamAppId: "3989130");
+            new Warhammer40KDarkHeresy.W40KDHBlueprintProvider(), steamAppId: "3989130");
         public static GameDefinition Pathfinder_WrathOfTheRighteous { get; } = new GameDefinition("PATHWOTR", "Pathfinder Wrath of the Righteous",
             "Pathfinder Wrath Of The Righteous",
             "Pathfinder Wrath Of The Righteous",

@@ -1,21 +1,38 @@
 ﻿using System;
 using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
 using System.Linq;
 
 namespace Arcemi.Models.Warhammer40KRogueTrader
 {
     internal class W40KRTGameStateModel : IGameStateModel
     {
+        private const string EtudeFactType = "Kingmaker.AreaLogic.Etudes.Etude, Code";
+
         public W40KRTGameStateModel(PlayerModel player)
         {
             Player = player;
             QuestBook = new W40KRTGameStateQuestBookModel(player.QuestBook);
+            if (player.EtudesSystem is { } etudes) {
+                Etudes = new JsonGameStateEtudes(etudes, EtudeFactType, PrepareEtudeFact);
+            }
         }
 
         public PlayerModel Player { get; }
-        public bool IsSupported => false;
+        public bool IsSupported => true;
         public IGameStateQuestBook QuestBook { get; }
+        public IGameStateEtudes Etudes { get; }
         public IReadOnlyList<IGameDataObject> Sections { get; } = Array.Empty<IGameDataObject>();
+
+        private static void PrepareEtudeFact(IReferences refs, JObject obj)
+        {
+            obj.Add("$type", EtudeFactType);
+            obj.Add("m_Components", new JArray());
+            obj.Add(nameof(EtudeFactItemModel.UniqueId), Guid.NewGuid().ToString("N"));
+            obj.Add(nameof(EtudeFactItemModel.IsActive), false);
+            obj.Add(nameof(EtudeFactItemModel.IsCompleted), false);
+            obj.Add(nameof(EtudeFactItemModel.CompletionInProgress), false);
+        }
     }
 
     internal class W40KRTGameStateQuestBookModel : IGameStateQuestBook

@@ -8,7 +8,7 @@ namespace Arcemi.SaveGameEditor
 {
     public class Program
     {
-        public static string Version { get; } = "3.0.0";
+        public static string Version { get; } = "3.1.0";
 
         public static void Main(string[] args)
         {

@@ -116,14 +116,17 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                     Insert(subsel);
                 }
             }
+            var isStella = Owner.Blueprint.Eq(W40KRTCharacterSelection.StellaBlueprint);
             Insert(W40KRTCharacterSelection.Homeworld);
-            Insert(W40KRTCharacterSelection.Occupation, 4);
+            Insert(W40KRTCharacterSelection.Occupation, 4, isStella ? W40KRTCharacterSelection.Miraculist : null);
             Insert(W40KRTCharacterSelection.DarkestHour);
             Insert(W40KRTCharacterSelection.MomentOfTriumph);
 
             var careerPathSelectionIds = new HashSet<string>(W40KRTArchetypes.Tier1.Types.Select(t => t.SelectionId), StringComparer.Ordinal);
             var cfeat = Owner.Feats.FirstOrDefault(f => careerPathSelectionIds.Contains(f.Blueprint));
-            var cfeature = cfeat is object ? cfeat.Blueprint : W40KRTArchetypes.Tier1.Types.First().SelectionId;
+            var cfeature = cfeat?.Blueprint ?? W40KRTArchetypes.Tier1.Types.FirstOrDefault(type =>
+                Owner.Feats.Any(feat => feat.Blueprint.Eq(type.CareerPathId)))?.SelectionId
+                ?? (isStella ? W40KRTArchetypes.ZealotSelection : W40KRTArchetypes.Tier1.Types.First().SelectionId);
             Selections.InsertByBlueprint(index++, W40KRTArchetypes.Tier1.SelectionId, cfeature);
 
             var attrSelOptions = new[] {

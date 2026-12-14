@@ -108,7 +108,7 @@
 
     private Modal addBlueprintItemModal;
 
-    private bool IsBlueprintItemInputInvalid => string.IsNullOrEmpty(AddBlueprintItemBlueprint) || !Guid.TryParseExact(AddBlueprintItemBlueprint, "N", out _);
+    private bool IsBlueprintItemInputInvalid => string.IsNullOrEmpty(AddBlueprintItemBlueprint) || !Guid.TryParseExact(AddBlueprintItemBlueprint, "N", out _) || !Inventory.CanAddBlueprint(AddBlueprintItemBlueprint);
 
     private async Task AddBlueprintItemAsync()
     {

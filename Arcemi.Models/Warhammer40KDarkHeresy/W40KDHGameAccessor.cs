@@ -37,7 +37,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
             Party = new W40KDHGamePartyModel(units, player);
             Characters = new GameModelCollection<IGameUnitModel>(
-                units.Select(unit => (IGameUnitModel)new W40KDHGameUnitModel(this, unit, party.GetAdvancements(unit), header.PlayerCharacterName)).ToArray(),
+                units.Select(unit => (IGameUnitModel)new W40KDHGameUnitModel(this, unit, party.GetProgression(unit), party.GetAdvancements(unit), party.GetName(unit, header.PlayerCharacterName), party.GetFeats(unit))).ToArray(),
                 GameModelCollectionWriter<IGameUnitModel>.ReadOnly);
             MainCharacter = Characters.Single(unit => unit.Type == UnitEntityType.Player);
         }
@@ -96,10 +96,13 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
     {
         private readonly W40KDHParsedUnitStats _unit;
 
-        public W40KDHGameUnitModel(W40KDHGameAccessor game, W40KDHParsedUnitStats unit, IReadOnlyList<W40KDHAdvancementStat> advancements, string headerName)
+        private readonly W40KDHUnitName _name;
+
+        public W40KDHGameUnitModel(W40KDHGameAccessor game, W40KDHParsedUnitStats unit, W40KDHProgressionModel progression,
+            IReadOnlyList<W40KDHAdvancementStat> advancements, W40KDHUnitName name, IGameModelCollection<IGameUnitFeatEntry> feats)
         {
             _unit = unit;
-            CustomName = unit.IsMainCharacter ? unit.CustomName.OrIfEmpty(headerName) : unit.CustomName;
+            _name = name;
             var blueprintName = unit.UnitBlueprint.HasValue() ? game.Definition.Resources.GetCharacterName(unit.UnitBlueprint) : null;
             DefaultName = blueprintName.OrIfEmpty(unit.IsMainCharacter ? "Main Character" : unit.IsCompanion ? $"Companion {unit.EntityIndex}" : $"Unit {unit.EntityIndex}");
             Portrait = new W40KDHGameUnitPortraitModel(game.Definition.Resources, unit);
@@ -107,15 +110,14 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             Alignment = new W40KDHUnsupportedAlignmentModel();
             Asks = new W40KDHUnsupportedAsksModel();
             Race = new W40KDHUnsupportedRaceModel();
-            Progression = new W40KDHProgressionModel(unit, game.Definition.Resources.Blueprints);
-            Stats = new W40KDHGameUnitStatsModel(unit, advancements);
+            Progression = progression;
+            Overview = progression.RespecData;
+            Stats = new W40KDHGameUnitStatsModel(unit, progression, advancements);
             Appearance = new W40KDHUnsupportedAppearanceModel();
             Body = unit.Body;
             SpellCaster = new W40KDHUnsupportedSpellCasterModel();
             var blueprints = game.Definition.Resources.Blueprints;
-            Feats = new GameModelCollection<IGameUnitFeatEntry>(unit.ProgressionSelections.Where(fact => fact.IsFeatureFact)
-                .Select(fact => (IGameUnitFeatEntry)new W40KDHFeatureEntry(fact, blueprints.GetNameOrBlueprint(fact.FeatureBlueprint),
-                    advancements.FirstOrDefault(stat => stat.Owns(fact)))).ToArray(), GameModelCollectionWriter<IGameUnitFeatEntry>.ReadOnly);
+            Feats = feats;
             Abilities = new GameModelCollection<IGameUnitAbilityEntry>(unit.FactStatuses.Where(fact => fact.Category == "Abilities")
                 .Select(fact => (IGameUnitAbilityEntry)new W40KDHAbilityEntry(
                     blueprints.GetNameOrBlueprint(fact.Blueprint), fact.Blueprint, fact.IsActive)).ToArray(),
@@ -132,9 +134,8 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public string UniqueId => _unit.EntityId.HasValue() ? _unit.EntityId : $"owl-party-{_unit.EntityIndex}";
         public string Blueprint => _unit.UnitBlueprint;
         public string Name => CustomName.OrIfEmpty(DefaultName);
-        public string CustomName { get; }
-        public bool CanRename => false;
-        string IGameUnitModel.CustomName { get => CustomName; set => throw new NotSupportedException(); }
+        public string CustomName { get => _name.CustomName; set => _name.Set(value); }
+        public bool CanRename => _name.CanRename;
         public string DefaultName { get; }
         public UnitEntityType Type => _unit.IsMainCharacter
             ? UnitEntityType.Player
@@ -142,7 +143,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public UnitEntityModel Ref => null;
         public IGameUnitPortraitModel Portrait { get; }
         public IGameUnitCompanionModel Companion { get; }
-        public IGameDataObject Overview { get; } = GameDataModels.Object("Overview", Array.Empty<IGameData>());
+        public IGameDataObject Overview { get; }
         public IGameUnitAlignmentModel Alignment { get; }
         public IGameUnitAsksModel Asks { get; }
         public IGameUnitRaceModel Race { get; }
@@ -253,11 +254,12 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
     internal sealed class W40KDHGameUnitStatsModel : IGameUnitStatsModel
     {
-        public W40KDHGameUnitStatsModel(W40KDHParsedUnitStats unit, IReadOnlyList<W40KDHAdvancementStat> advancements)
+        public W40KDHGameUnitStatsModel(W40KDHParsedUnitStats unit, W40KDHProgressionModel progression,
+            IReadOnlyList<W40KDHAdvancementStat> advancements)
         {
             var general = new List<IGameUnitStatsEntry>();
             if (unit.CharacterLevel is int level) general.Add(new Stat("Character Level", level));
-            if (unit.Experience is int experience) general.Add(new Stat("Experience", experience));
+            if (unit.Experience.HasValue) general.Add(new ExperienceStat(progression));
             if (unit.MissingHpFraction is float missing && float.IsFinite(missing)) {
                 general.Add(new Stat("Health %", (int)Math.Round(Math.Clamp(1 - missing, 0f, 1f) * 100)));
             }
@@ -282,6 +284,14 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
         public bool IsSupported => Groupings.Count > 0;
         public IReadOnlyList<GameStatsGrouping> Groupings { get; }
+
+        private sealed record ExperienceStat(W40KDHProgressionModel Progression) : IGameUnitStatsEntry
+        {
+            public string Name => "Experience";
+            public int Value { get => Progression.Experience; set => throw new NotSupportedException(); }
+            public string Info => "party.owl";
+            public bool IsReadOnly => true;
+        }
 
         private sealed record Stat(string Name, int Value) : IGameUnitStatsEntry
         {

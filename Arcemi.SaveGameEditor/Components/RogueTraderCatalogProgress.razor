@@ -1,0 +1,81 @@
+@implements IDisposable
+@inject EditorConfiguration Config
+
+@{
+    var status = Config.GetCatalogStatus(GameDefinition.Warhammer40K_RogueTrader);
+    var cache = Config.RogueTraderLocalizationCache;
+}
+
+@if (ShowDetails) {
+    <section class="mt-3 mb-3">
+        <h4>Localization cache</h4>
+        @if (status == GameCatalogStatus.Loading) {
+            <p role="status">
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>@StageText
+            </p>
+        }
+        else if (Config.RogueTraderCatalogError is { } error) {
+            <p class="text-danger" role="status">The Rogue Trader catalog could not be loaded. @error.Message</p>
+        }
+        @if (cache is not null) {
+            <dl class="row mb-2">
+                <dt class="col-sm-3">Last completed load</dt>
+                <dd class="col-sm-9">@LoadResult(cache) (@cache.LoadDuration.TotalSeconds.ToString("0.00") s)</dd>
+                @if (cache.LocalizedNameCount is int count) {
+                    <dt class="col-sm-3">Localized names</dt>
+                    <dd class="col-sm-9">@count.ToString("N0")</dd>
+                }
+                @if (cache.UpdatedUtc is DateTime updated && cache.SizeBytes is long size) {
+                    <dt class="col-sm-3">Cache file</dt>
+                    <dd class="col-sm-9">
+                        @((size / 1024d).ToString("N0")) KiB · Updated @updated.ToLocalTime().ToString("g")
+                        <div class="small text-break">@cache.Path</div>
+                    </dd>
+                }
+            </dl>
+            @if (!string.IsNullOrEmpty(cache.Warning)) {
+                <div class="alert alert-warning">
+                    <strong>Last load warning</strong>
+                    <div>@cache.Warning</div>
+                </div>
+            }
+        }
+        <button type="button" class="btn btn-secondary" disabled="@(!CanRebuild || status == GameCatalogStatus.Loading)"
+                @onclick="Config.RebuildRogueTraderCatalog">Rebuild localization cache</button>
+    </section>
+}
+else if (status == GameCatalogStatus.Loading) {
+    <p class="alert alert-info mt-2" role="status">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>@StageText
+    </p>
+}
+else if (status == GameCatalogStatus.Failed) {
+    <p class="alert alert-warning mt-2" role="status">
+        The Rogue Trader catalog could not be loaded. Rebuild the localization cache in <a href="Settings">Settings</a>.
+    </p>
+}
+
+@code {
+    [Parameter]
+    public bool ShowDetails { get; set; }
+
+    [Parameter]
+    public bool CanRebuild { get; set; }
+
+    private string StageText => Config.RogueTraderCatalogStage switch {
+        BlueprintLoadStage.ReadingLocalizationCache => "Reading the Rogue Trader localization cache…",
+        BlueprintLoadStage.IndexingGameAssets => "Reading localized names from the Rogue Trader game files…",
+        BlueprintLoadStage.ReadingModdingData => "Checking the Rogue Trader modding data for additional names…",
+        BlueprintLoadStage.WritingLocalizationCache => "Saving the Rogue Trader localization cache…",
+        _ => "Loading the Rogue Trader blueprint catalog…"
+    };
+
+    protected override void OnInitialized() => Config.CatalogStatusChanged += OnCatalogStatusChanged;
+
+    private void OnCatalogStatusChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private static string LoadResult(Arcemi.Models.Warhammer40KRogueTrader.W40KRTLocalizationCacheInfo cache) =>
+        cache.LoadedFromCache ? "Loaded from cache" : cache.LocalizedNameCount is not null ? "Read from game files" : "Used available fallback data";
+
+    public void Dispose() => Config.CatalogStatusChanged -= OnCatalogStatusChanged;
+}

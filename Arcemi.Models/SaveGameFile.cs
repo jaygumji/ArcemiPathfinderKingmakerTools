@@ -74,7 +74,7 @@ namespace Arcemi.Models
                 throw new InvalidDataException($"The save is missing '{entry.Name}'.");
             }
             using var stream = member.Open();
-            return entry.Read(stream);
+            return entry.Read(stream, member.Length);
         }
 
         internal void Save(string destination, string backupPath, string fallbackBackupPath, IReadOnlyDictionary<string, byte[]> changes)
@@ -134,8 +134,20 @@ namespace Arcemi.Models
             return new JsonPartSaveGameFile(JObject.Load(json));
         }
 
-        internal static byte[] ReadBytes(Stream stream)
+        internal static byte[] ReadBytes(Stream stream, long length)
         {
+            // Bound the allocation made from unverified ZIP metadata. Large entries
+            // still use the streaming path and grow as data is read.
+            const int DirectReadLimit = 4 * 1024 * 1024;
+            if (length is >= 0 and <= DirectReadLimit) {
+                var bytes = GC.AllocateUninitializedArray<byte>((int)length);
+                stream.ReadExactly(bytes);
+                if (stream.ReadByte() != -1) {
+                    throw new InvalidDataException("The ZIP entry contains more data than its declared size.");
+                }
+                return bytes;
+            }
+
             using var buffer = new MemoryStream();
             stream.CopyTo(buffer);
             return buffer.ToArray();

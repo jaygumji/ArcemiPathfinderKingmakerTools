@@ -38,32 +38,42 @@ namespace Arcemi.SaveGameEditor.Models
             return Task.CompletedTask;
         }
 
-        public void OpenBackup(SaveFileLocation loc)
+        public Task OpenBackupAsync(SaveFileLocation loc)
         {
             var backup = _config.Backups.Find(loc.FilePath) ?? throw new FileNotFoundException("No backup was found for this save.");
-            Open(backup, loc.FilePath);
+            return OpenAsync(backup, loc.FilePath);
         }
 
-        public void Open(string path, string originalPath = null)
+        public async Task OpenAsync(string path, string originalPath = null)
         {
             var elapsed = Stopwatch.StartNew();
             var location = new SaveFileLocation(string.IsNullOrEmpty(originalPath) ? path : originalPath);
             var document = new SaveGameDocument(path);
+            string characterName;
+            try {
+                await _config.WaitForCatalogAsync(document.Game.Definition);
+                characterName = document.Game.MainCharacter?.Name;
+            }
+            catch {
+                document.Dispose();
+                throw;
+            }
+
             var previous = _document;
             _document = document;
             Game = document.Game;
             Location = location;
-            _playerCharacterName = Game.MainCharacter?.Name;
+            _playerCharacterName = characterName;
             previous?.Dispose();
 
             Opened?.Invoke(this, new EditFileSessionOpenedArgs(Game, Location));
             Logger.Current.Information($"Opened {Game.Definition.Id} save in {elapsed.ElapsedMilliseconds} ms");
         }
 
-        public void Restore()
+        public Task RestoreAsync()
         {
             _config.Backups.Restore(Location.FilePath);
-            Open(Location.FilePath);
+            return OpenAsync(Location.FilePath);
         }
 
         public void Save(SaveFileLocation location)
@@ -75,7 +85,7 @@ namespace Arcemi.SaveGameEditor.Models
             var currentMainCharacterName = Game.MainCharacter?.Name;
 
             try {
-                if (!string.IsNullOrEmpty(_playerCharacterName) && !string.IsNullOrEmpty(currentMainCharacterName)
+                if (Player is not null && !string.IsNullOrEmpty(_playerCharacterName) && !string.IsNullOrEmpty(currentMainCharacterName)
                     && !string.Equals(_playerCharacterName, currentMainCharacterName, StringComparison.OrdinalIgnoreCase)) {
                     header.PlayerCharacterName = currentMainCharacterName;
                     header.GameId = Guid.NewGuid().ToString("N");

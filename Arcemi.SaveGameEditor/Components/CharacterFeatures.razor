@@ -1,17 +1,17 @@
 ﻿@inject CharacterViewModel Model
 @inject IGameResourcesProvider Resources
 
-@if (Unit.Feats.IsAddEnabled || Unit.Feats.Any(feature => feature.CanExport)) {
+@if (Unit.Feats.IsImportEnabled || Unit.Feats.Any(feature => feature.CanExport)) {
 <div class="row">
     <div class="col-md-12">
-        @if (Unit.Feats.IsAddEnabled) {
+        @if (Unit.Feats.IsImportEnabled) {
             <textarea class="form-control" placeholder="Paste feature codes that you want to import" @bind:event="oninput" @bind="ImportCode"></textarea>
         }
     </div>
 </div>
 <div class="row">
     <div class="col-md-12">
-        @if (Unit.Feats.IsAddEnabled) {
+        @if (Unit.Feats.IsImportEnabled) {
         <button class="btn btn-info" disabled="@ImportCode.IsEmpty()" @onclick="() => ImportFeature()">
             <span class="oi oi-script"></span>
             Import Code

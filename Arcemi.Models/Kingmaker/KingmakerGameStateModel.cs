@@ -11,6 +11,7 @@ namespace Arcemi.Models.Kingmaker
         {
             Ref = player;
             QuestBook = new KingmakerGameStateQuestBookModel(player.QuestBook);
+            if (player.EtudesSystem is { } etudes) Etudes = new JsonGameStateEtudes(etudes);
             A = Ref.GetAccessor();
             var dialog = A.Object<RefModel>("m_Dialog");
             var da = dialog.GetAccessor();
@@ -31,6 +32,7 @@ namespace Arcemi.Models.Kingmaker
         public PlayerModel Ref { get; }
         public bool IsSupported => true;
         public IGameStateQuestBook QuestBook { get; }
+        public IGameStateEtudes Etudes { get; }
         public ModelDataAccessor A { get; }
         public IReadOnlyList<IGameDataObject> Sections { get; } = Array.Empty<IGameDataObject>();
     }

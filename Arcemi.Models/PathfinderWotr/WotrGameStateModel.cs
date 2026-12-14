@@ -10,12 +10,14 @@ namespace Arcemi.Models.PathfinderWotr
         {
             Player = player;
             QuestBook = new WotrGameStateQuestBookModel(player.QuestBook);
+            if (player.EtudesSystem is { } etudes) Etudes = new JsonGameStateEtudes(etudes);
         }
 
         public PlayerModel Player { get; }
 
         public bool IsSupported => true;
         public IGameStateQuestBook QuestBook { get; }
+        public IGameStateEtudes Etudes { get; }
         public IReadOnlyList<IGameDataObject> Sections { get; } = Array.Empty<IGameDataObject>();
     }
 

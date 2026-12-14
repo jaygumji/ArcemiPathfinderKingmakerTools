@@ -41,6 +41,9 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         private readonly HashSet<string> _Blueprints;
         public IReadOnlyCollection<string> Blueprints => _Blueprints;
 
+        internal const string ZealotPath = "0c0b6f27111c43028e7d2a63da34cccd";
+        internal const string ZealotSelection = "00132e45df4d459b89cf18f87d689607";
+
         public static W40KRTArchetypes Tier1 { get; } = new W40KRTArchetypes("Tier 1", 1, 15, "f889a299ac7746cfb9b59438fc79018e", new[] {
             new W40KRTArchetype("Officer", "33725d84e95e4323ac46d8fbf899b250", "93d2b8c0a10d4cd0a20a897124cbf3e5", "a5a17fc75f8a45279a39a7b40c1f86f6", new [] {
                 new W40KRTArchetypeAutomaticFeat("2c6018eaf7c2413cbeac6f946fc5ad2d", 1), // Ascension
@@ -66,6 +69,14 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 new W40KRTArchetypeAutomaticFeat("1cf0a934f1364670ba2679bf42fc2afd", 1), // Ascension
                 new W40KRTArchetypeAutomaticFeat("c3d6e29e74e440a79cb243e4e93e0501", 3), // Death from above
                 new W40KRTArchetypeAutomaticFeat("916fcf40f9cc410f9b0a810516089207", 4), // Ultimate
+            }),
+            new W40KRTArchetype("Zealot", ZealotPath, ZealotSelection, new[] {
+                "06314019c38e4cd982fa98628198b935", // Zealous Throw
+                "4ca34993d30e42589dd6a49fc33ff253", // Thunderous Echo
+            }, new[] {
+                new W40KRTArchetypeAutomaticFeat("57480e07346147579f77e7056b329318", 1), // Ascension
+                new W40KRTArchetypeAutomaticFeat("21e2339722d642f2b1d8a6ffa23f78ee", 3), // Ardour
+                new W40KRTArchetypeAutomaticFeat("129cddc923af40339ed62e148387b371", 4), // Ultimate
             })
         });
 
