@@ -1,0 +1,94 @@
+.guide-pages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    margin: .75rem 0 1rem;
+}
+
+.guide-pages button {
+    background: var(--editor-surface);
+    color: var(--editor-accent);
+    border: 1px solid var(--editor-line);
+    border-radius: .4rem;
+    padding: .35rem 1rem;
+    font-weight: 600;
+}
+
+.guide-pages button:hover {
+    background: var(--editor-accent-soft);
+}
+
+.guide-pages button[aria-pressed=true] {
+    background: var(--editor-accent);
+    border-color: var(--editor-accent);
+    color: white;
+}
+
+.guide-list, .guide-tip {
+    background: var(--editor-surface);
+    border: 1px solid var(--editor-line);
+    border-radius: .5rem;
+    margin-bottom: .85rem;
+    overflow-wrap: anywhere;
+}
+
+.guide-list h5 {
+    background: var(--editor-stripe);
+    color: var(--editor-muted);
+    font-size: .9rem;
+    padding: .65rem 1rem;
+    margin: 0;
+    border-radius: .5rem .5rem 0 0;
+}
+
+.guide-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .8rem;
+    padding: .55rem 1rem;
+    border-top: 1px solid var(--editor-line);
+}
+
+.guide-detail {
+    color: var(--editor-muted);
+    font-size: .9rem;
+}
+
+.guide-state {
+    background: var(--editor-stripe);
+    color: var(--editor-muted);
+    border-radius: 1rem;
+    padding: .15rem .7rem;
+    font-size: .85rem;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.guide-state.Complete {
+    background: var(--editor-accent-soft);
+    color: var(--editor-accent-active);
+}
+
+.guide-state.Pending {
+    background: #e7f1fb;
+    color: #295781;
+}
+
+.guide-tip {
+    border-left: .25rem solid var(--editor-accent);
+    padding: .8rem 1rem;
+    margin-top: .5rem;
+}
+
+.guide-state.Warning, .guide-tip.Warning {
+    background: #fff3d4;
+    color: #764909;
+    border-left-color: #d99820;
+}
+
+.guide-state.Failed, .guide-tip.Error {
+    background: #fbe4e4;
+    color: #842626;
+    border-left-color: #bd4343;
+}

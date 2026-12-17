@@ -1,0 +1,85 @@
+@if (Data is IGameDataTabs && _pages.Count > 0) {
+    <div class="col-12">
+        <nav class="guide-pages">
+            @foreach (var page in _pages) {
+                <button type="button" aria-pressed="@(page.Name == _selected.Name ? "true" : "false")"
+                        @onclick="() => _selected = page">@(page.Name)</button>
+            }
+        </nav>
+        <GameData @key="_selected.Name" Data="_selected" ShowHeader="false" ActionInvoked="RefreshAsync" />
+    </div>
+}
+else if (Data is IGameDataChecklist checklist) {
+    <section class="col-12">
+        <div class="guide-list">
+            <h5>@checklist.Title</h5>
+            @foreach (var item in checklist.Items) {
+                <div class="guide-row">
+                    <div>
+                        <strong>@item.Label</strong>
+                        @if (!string.IsNullOrEmpty(item.Detail)) {
+                            <div class="guide-detail">@item.Detail</div>
+                        }
+                    </div>
+                    <span class="guide-state @item.State">@item.Status</span>
+                </div>
+            }
+        </div>
+    </section>
+}
+else if (Data is IGameDataRecommendation tip) {
+    <div class="col-12">
+        <section class="guide-tip @tip.Type">
+            <strong>@tip.Title</strong>
+            <div>@tip.Detail</div>
+            @if (tip.Action is { } action) {
+                <div class="mt-2">
+                    @if (_confirm) {
+                        <button class="btn btn-sm btn-danger" disabled="@(!action.IsEnabled)" @onclick="() => ApplyAsync(action)">Confirm change</button>
+                        <button class="btn btn-sm btn-secondary" @onclick="() => _confirm = false">Cancel</button>
+                    }
+                    else {
+                        <button class="btn btn-sm btn-primary" disabled="@(!action.IsEnabled)" @onclick="() => _confirm = true">@action.Label</button>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public IGameData Data { get; set; }
+    [Parameter] public EventCallback ActionInvoked { get; set; }
+
+    private IReadOnlyList<IGameDataObject> _pages = Array.Empty<IGameDataObject>();
+    private IGameDataObject _selected;
+    private bool _confirm;
+
+    protected override void OnParametersSet() => UpdateView();
+
+    private void UpdateView()
+    {
+        if (Data is IGameDataTabs tabs) {
+            _pages = tabs.Pages;
+            _selected = _pages.FirstOrDefault(page => page.Name == _selected?.Name) ?? _pages.FirstOrDefault();
+        }
+        else {
+            _confirm = false;
+        }
+    }
+
+    private async Task ApplyAsync(IGameDataAction action)
+    {
+        _confirm = false;
+        if (action.IsEnabled) {
+            action.Invoke();
+            await ActionInvoked.InvokeAsync();
+        }
+    }
+
+    private Task RefreshAsync()
+    {
+        UpdateView();
+        return ActionInvoked.InvokeAsync();
+    }
+}

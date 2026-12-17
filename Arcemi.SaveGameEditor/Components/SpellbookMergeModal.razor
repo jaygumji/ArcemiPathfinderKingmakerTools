@@ -1,0 +1,195 @@
+<Modal @ref="_modal">
+    <Title>Merge mythic spellbook</Title>
+    <Body>
+        @if (_preview == null) {
+            <p role="status">Reading spell lists and checking shortcuts…</p>
+        }
+        else if (_preview is { } preview) {
+            <p class="mb-2">Merge <strong>@preview.Source.Name</strong> into</p>
+            <select class="form-select mb-3" aria-label="Target spellbook" @bind="_index" @bind:after="ResetLevels">
+                @for (int i = 0; i < _targets.Count; i++) {
+                    <option value="@i">@_targets[i].Name</option>
+                }
+            </select>
+            @if (preview.Levels is { IsValid: true } levels) {
+                <label class="form-label" for="mythic-level-handling">Mythic spell levels</label>
+                <select id="mythic-level-handling" class="form-select" @bind="_handling" @bind:after="ChangeHandling">
+                    <option value="@SpellLevelHandling.Original">Original levels</option>
+                    <option value="@SpellLevelHandling.Cap">Cap at maximum spell level</option>
+                    <option value="@SpellLevelHandling.Proportional">Scale proportionally</option>
+                    <option value="@SpellLevelHandling.InaccessibleOnly">Scale only inaccessible spells</option>
+                    <option value="@SpellLevelHandling.Custom">Custom mapping</option>
+                </select>
+                <div class="form-text mb-2">The mythic list reaches level @levels.SourceMaximum. The target book eventually reaches level @levels.TargetMaximum.</div>
+                <div class="row row-cols-3 row-cols-sm-5 g-2 mb-3">
+                    @for (int i = 1; i <= levels.SourceMaximum; i++) {
+                        int original = i;
+                        int destination = levels.Destination(original);
+                        <div class="col">
+                            <div class="border rounded p-1 d-flex align-items-center justify-content-center gap-1">
+                                <span>@original →</span>
+                                @if (levels.Handling == SpellLevelHandling.Custom) {
+                                    <select class="form-select form-select-sm w-auto" aria-label="Destination for level @original"
+                                            value="@destination" @onchange="args => SetLevel(original, args)">
+                                        @for (int level = 1; level <= levels.TargetMaximum; level++) {
+                                            <option value="@level">@level</option>
+                                        }
+                                    </select>
+                                }
+                                else if (destination > levels.TargetMaximum) {
+                                    <span class="text-warning" title="Above the target book’s maximum level">—</span>
+                                }
+                                else {
+                                    <strong>@destination</strong>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+                @if (levels.Handling == SpellLevelHandling.Original && levels.SourceMaximum > levels.TargetMaximum) {
+                    <p class="form-text">A dash marks a level the target book cannot cast.</p>
+                }
+            }
+            @if (preview.Blocker == null) {
+                <table class="table table-sm">
+                    <thead>
+                        <tr><th>@preview.Target.Name</th><th>Current</th><th>After merge</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><th>Caster level</th><td>@preview.CurrentCasterLevel</td><td>@preview.CasterLevel</td></tr>
+                        <tr><th>Mythic levels</th><td>@preview.Target.Modifier</td><td>@preview.MythicLevel</td></tr>
+                        <tr><th>Maximum spell level</th><td>@(preview.CurrentMaxSpellLevel?.ToString() ?? "Unknown")</td><td>@(preview.MaxSpellLevel?.ToString() ?? "Unknown")</td></tr>
+                    </tbody>
+                </table>
+                <p>Spells to add &nbsp; <strong>@preview.MythicSpells</strong> mythic · <strong>@preview.LearnedSpells</strong> other learned · <strong>@preview.CustomSpells</strong> custom</p>
+            }
+            <label class="d-block mb-1">
+                <input type="checkbox" class="form-check-input me-1" @bind="_learned" @bind:after="UpdatePreview" />
+                Transfer learned non-mythic spells
+            </label>
+            <label class="d-block mb-1">
+                <input type="checkbox" class="form-check-input me-1" @bind="_custom" @bind:after="UpdatePreview" />
+                Transfer custom spells
+            </label>
+            <label class="d-block mb-3">
+                <input type="checkbox" class="form-check-input me-1" @bind="_preserve" @bind:after="UpdatePreview" />
+                Keep existing modified mythic spell levels where possible
+            </label>
+            @if ((_error ?? preview.Blocker) is string error) {
+                <div class="alert alert-danger" role="alert">@error</div>
+            }
+            else {
+                <p>
+                    <span class="badge @Badge(preview.Compatibility)">@preview.Compatibility</span>
+                    @Explanation(preview.Compatibility)
+                </p>
+                @if (preview.Warning != null) {
+                    <p class="alert alert-warning">@preview.Warning</p>
+                }
+                <div class="alert alert-warning mb-0">
+                    This removes @preview.Source.Name and its prepared slots. Spells you skip will be lost.
+                    You can't unmerge in the editor. Use Save As to test on a copy.
+                </div>
+            }
+        }
+    </Body>
+    <Footer>
+        <button type="button" class="btn btn-secondary" @onclick="() => _modal.CloseAsync()">Cancel</button>
+        <button type="button" class="btn btn-primary" disabled="@(_preview == null || _preview.Blocker != null || _error != null || _busy)" @onclick="MergeAsync">Merge</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public IGameSpellbookMerger Merger { get; set; }
+    [Parameter] public EventCallback Merged { get; set; }
+
+    private Modal _modal;
+    private IGameUnitSpellBookEntry _source;
+    private IReadOnlyList<IGameUnitSpellBookEntry> _targets;
+    private SpellbookMergePreview _preview;
+    private int _index;
+    private SpellLevelHandling? _handling;
+    private System.Collections.Immutable.ImmutableArray<int> _customLevels;
+    private bool _learned, _custom, _preserve, _busy;
+    private string _error;
+
+    public async Task OpenAsync(IGameUnitSpellBookEntry source)
+    {
+        _source = source;
+        _targets = Merger.Targets(source);
+        if (_targets.Count == 0) {
+            return;
+        }
+        _index = 0;
+        _learned = _custom = _preserve = true;
+        _preview = null;
+        var opening = _modal.OpenAsync();
+        StateHasChanged();
+        await opening;
+        StateHasChanged();
+        ResetLevels();
+        StateHasChanged();
+    }
+
+    private void ResetLevels()
+    {
+        _handling = null;
+        _customLevels = default;
+        UpdatePreview();
+        _handling = _preview.Levels?.Handling;
+    }
+
+    private void ChangeHandling()
+    {
+        if (_handling == SpellLevelHandling.Custom && _customLevels.IsDefault) {
+            _customLevels = _preview.Levels.CustomDefaults();
+        }
+        UpdatePreview();
+    }
+
+    private void SetLevel(int original, ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), out int level)) {
+            _customLevels = _customLevels.SetItem(original - 1, level);
+            UpdatePreview();
+        }
+    }
+
+    private void UpdatePreview()
+    {
+        _error = null;
+        _preview = Merger.Preview(_source, _targets[_index], new(_learned, _custom, _preserve, _handling,
+            _handling == SpellLevelHandling.Custom ? _customLevels : default));
+    }
+
+    private async Task MergeAsync()
+    {
+        if (_busy || _preview == null) {
+            return;
+        }
+        _busy = true;
+        try {
+            _error = Merger.Merge(_preview);
+            if (_error == null) {
+                await _modal.CloseAsync();
+                _preview = null;
+                await Merged.InvokeAsync();
+            }
+        }
+        finally {
+            _busy = false;
+        }
+    }
+
+    private static string Badge(SpellbookCompatibility compatibility) => compatibility switch {
+        SpellbookCompatibility.Native => "bg-success",
+        SpellbookCompatibility.Tested => "bg-primary",
+        _ => "bg-warning text-dark"
+    };
+
+    private static string Explanation(SpellbookCompatibility compatibility) => compatibility switch {
+        SpellbookCompatibility.Native => "The game supports this combination.",
+        SpellbookCompatibility.Tested => "This combination has been tested in-game on an edited save.",
+        _ => "This combination hasn't been verified in-game. Check casting and progression after loading."
+    };
+}

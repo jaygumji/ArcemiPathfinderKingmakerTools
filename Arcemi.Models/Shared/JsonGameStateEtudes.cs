@@ -30,9 +30,14 @@ namespace Arcemi.Models
             return entry;
         }
 
-        public EtudeFactItemModel AddFact(string blueprint)
+        public EtudeFactItemModel AddFact(string blueprint, EtudeFactItemModel source = null)
         {
-            var fact = (EtudeFactItemModel)FactItems.Add(prepareFact);
+            var fact = (EtudeFactItemModel)FactItems.Add((refs, obj) => {
+                prepareFact(refs, obj);
+                if (source != null) {
+                    obj["SourceFact"] = refs.CreateReference(obj, source.Id);
+                }
+            });
             fact.Blueprint = blueprint;
             return fact;
         }

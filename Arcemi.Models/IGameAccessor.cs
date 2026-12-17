@@ -120,7 +120,7 @@ namespace Arcemi.Models
         IEnumerable<KeyValuePairModel<string>> Entries { get; }
         IEnumerable<EtudeFactItemModel> Facts { get; }
         KeyValuePairModel<string> AddEntry(string blueprint);
-        EtudeFactItemModel AddFact(string blueprint);
+        EtudeFactItemModel AddFact(string blueprint, EtudeFactItemModel source = null);
         void Remove(KeyValuePairModel<string> entry, EtudeFactItemModel fact);
     }
 
@@ -255,6 +255,8 @@ namespace Arcemi.Models
 
     public interface IGameUnitSpellCasterModel : IGameModel
     {
+        IGameSpellbookMerger Merger => null;
+        IGameDataAction AddSpellbook => null;
         IGameUnitSpellCasterBonusSpellModel BonusSpells { get; }
         IGameModelCollection<IGameUnitSpellBookEntry> SpellBooks { get; }
     }

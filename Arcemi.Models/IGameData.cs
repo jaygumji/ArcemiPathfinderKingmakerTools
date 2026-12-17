@@ -109,7 +109,7 @@ namespace Arcemi.Models
         double MaxValue { get; }
         double Modifiers { get; }
     }
-    public static class GameDataModels
+    public static partial class GameDataModels
     {
         private class GameDataBoolean<T> : IGameDataBoolean
         {

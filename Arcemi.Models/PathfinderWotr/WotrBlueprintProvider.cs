@@ -10,6 +10,17 @@ namespace Arcemi.Models.PathfinderWotr
         {
         }
 
+        private Lazy<IReadOnlyDictionary<string, string>> _dialogue;
+
+        protected override Task OnBeforeSetupAsync(BlueprintProviderSetupArgs args)
+        {
+            string folder = args.GameFolder;
+            _dialogue = new Lazy<IReadOnlyDictionary<string, string>>(() => WotrRomanceAnswers.LoadText(folder));
+            return Task.CompletedTask;
+        }
+
+        internal string DialogueText(string key) => _dialogue?.Value.GetValueOrDefault(key);
+
         public static BlueprintType Ability { get; } = new BlueprintType("", "Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility");
         public static BlueprintType AbilityAreaEffect { get; } = new BlueprintType("", "Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbilityAreaEffect");
         public static BlueprintType AbilityResource { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintAbilityResource");

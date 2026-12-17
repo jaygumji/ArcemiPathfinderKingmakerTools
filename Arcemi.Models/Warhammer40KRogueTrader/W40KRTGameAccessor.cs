@@ -22,7 +22,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             MainCharacter = Characters.FirstOrDefault(c => c.UniqueId.Eq(MainCharacterId));
             SharedInventory = new W40KRTGameSharedInventoryModel(((W40KRTGameUnitModel)MainCharacter)?.RefInventory);
             Management = new W40KRTGameManagementModel(file.Player);
-            State = new W40KRTGameStateModel(file.Player);
+            State = new W40KRTGameStateModel(file.Player, Characters);
         }
 
         public string MainCharacterId { get => File.Player.GetAccessor().Value<string>("MainCharacter"); set => File.Player.GetAccessor().Value(value, "MainCharacter"); }

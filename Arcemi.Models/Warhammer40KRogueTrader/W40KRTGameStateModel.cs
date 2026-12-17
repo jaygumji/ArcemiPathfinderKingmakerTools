@@ -5,16 +5,17 @@ using System.Linq;
 
 namespace Arcemi.Models.Warhammer40KRogueTrader
 {
-    internal class W40KRTGameStateModel : IGameStateModel
+    public sealed class W40KRTGameStateModel : IGameStateModel
     {
         private const string EtudeFactType = "Kingmaker.AreaLogic.Etudes.Etude, Code";
 
-        public W40KRTGameStateModel(PlayerModel player)
+        public W40KRTGameStateModel(PlayerModel player, IReadOnlyList<IGameUnitModel> characters)
         {
             Player = player;
             QuestBook = new W40KRTGameStateQuestBookModel(player.QuestBook);
             if (player.EtudesSystem is { } etudes) {
                 Etudes = new JsonGameStateEtudes(etudes, EtudeFactType, PrepareEtudeFact);
+                Sections = W40KRTStoryGuide.Create(player, Etudes, characters);
             }
         }
 

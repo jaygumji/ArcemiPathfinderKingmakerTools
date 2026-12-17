@@ -1,4 +1,7 @@
-﻿@if (Data is IGameDataOptions optData) {
+﻿@if (Data is IGameDataTabs or IGameDataChecklist or IGameDataRecommendation) {
+    <GameDataGuide Data="Data" ActionInvoked="NotifyActionInvokedAsync" />
+}
+else if (Data is IGameDataOptions optData) {
     <div class="@SizeClass">
         <div class="form-group">
             @if (ShowHeader) {

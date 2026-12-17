@@ -7,19 +7,66 @@ using System.Linq;
 
 namespace Arcemi.Models.PathfinderWotr
 {
-    internal class WotrGameUnitSpellCasterModel : IGameUnitSpellCasterModel
+    public class WotrGameUnitSpellCasterModel : IGameUnitSpellCasterModel
     {
         public WotrGameUnitSpellCasterModel(UnitEntityModel @ref)
         {
             Ref = @ref;
             BonusSpells = new WotrGameUnitSpellCasterBonusSpellModel(@ref);
-            SpellBooks = new GameModelCollection<IGameUnitSpellBookEntry, KeyValuePairObjectModel<CharacterSpellbookModel>>(@ref.Descriptor.Spellbooks, m => new WotrGameUnitSpellBookEntry(m));
+            RefreshBooks();
+            Merger = new WotrSpellbookMerger(this);
+            AddSpellbook = GameDataModels.Action("Add Trickster Wizard Spellbook", CreateTricksterSpellbook,
+                () => Ref.Descriptor.Spellbooks != null && !HasTricksterSpellbook());
+        }
+
+        public IGameSpellbookMerger Merger { get; }
+        public IGameDataAction AddSpellbook { get; }
+
+        internal void RefreshBooks()
+        {
+            SpellBooks = new GameModelCollection<IGameUnitSpellBookEntry, KeyValuePairObjectModel<CharacterSpellbookModel>>(
+                Ref.Descriptor.Spellbooks, m => new WotrGameUnitSpellBookEntry(m));
+        }
+
+        private const string TricksterSpellbookBlueprint = "bbe483b903854104a11606412803f214";
+
+        private bool HasTricksterSpellbook()
+        {
+            return Ref.Descriptor.Spellbooks.Any(s => string.Equals(s.Key, TricksterSpellbookBlueprint, System.StringComparison.Ordinal));
+        }
+
+        private void CreateTricksterSpellbook()
+        {
+            if (HasTricksterSpellbook()) return;
+
+            var kv = Ref.Descriptor.Spellbooks.Add((refs, obj) => {
+                obj.Add("Key", TricksterSpellbookBlueprint);
+                var bookObj = refs.Create();
+                obj.Add("Value", bookObj);
+                bookObj.Add("m_KnownSpells", refs.NewArray(11, () => new JArray()));
+                bookObj.Add("m_SpecialSpells", refs.NewArray(11, () => new JArray()));
+                bookObj.Add("m_SpecialLists", new JArray());
+                bookObj.Add("m_CustomSpells", refs.NewArray(11, () => new JArray()));
+                bookObj.Add("m_MemorizedSpells", refs.NewArray(11, () => new JArray()));
+                bookObj.Add("m_SpontaneousSlots", refs.NewArray(11, initialValue:0));
+                bookObj.Add("OppositionSchools", new JArray());
+                bookObj.Add("ExOppositionSchools", new JArray());
+                bookObj.Add("BonusSpellSlots", refs.NewArray(11, initialValue: 0));
+            });
+
+            var book = kv.Value;
+            book.BaseLevelInternal = Ref.Descriptor.Progression.CurrentLevel;
+            book.MythicLevelInternal = 0;
+            book.Type = "Normal";
+            book.Blueprint = TricksterSpellbookBlueprint;
+            book.OppositionDescriptors = "None";
+            RefreshBooks();
         }
 
         public UnitEntityModel Ref { get; }
 
         public IGameUnitSpellCasterBonusSpellModel BonusSpells { get; }
-        public IGameModelCollection<IGameUnitSpellBookEntry> SpellBooks { get; }
+        public IGameModelCollection<IGameUnitSpellBookEntry> SpellBooks { get; private set; }
 
         public bool IsSupported => true;
     }

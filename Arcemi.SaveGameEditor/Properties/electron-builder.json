@@ -2,7 +2,7 @@
   "appId": "com.Arcemi.SaveGameEditor.app",
   "productName": "Arcemi Save Game Editor",
   "copyright": "Copyright © 2025",
-  "buildVersion": "3.1.0",
+  "buildVersion": "3.2.0",
   "icon": "app/app-icon.png",
   "asar": true,
   "compression": "maximum",
