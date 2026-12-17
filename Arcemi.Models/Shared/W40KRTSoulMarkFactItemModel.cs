@@ -1,6 +1,4 @@
 ﻿using Newtonsoft.Json.Linq;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace Arcemi.Models
 {
@@ -31,25 +29,5 @@ namespace Arcemi.Models
         public string DisplayName(IGameResourcesProvider res) => res.Blueprints.GetNameOrBlueprint(Blueprint);
         public string Blueprint { get => A.Value<string>("m_Blueprint"); set => A.Value(value, "m_Blueprint"); }
         public int PathRank { get => A.Value<int>("m_PathRank"); set => A.Value(value, "m_PathRank"); }
-    }
-
-    public class W40KRTSoulMarkSourceCollectionWriter : GameModelCollectionWriter<IGameDataObject, W40KRTSoulMarkSourceModel>
-    {
-        private readonly IGameResourcesProvider Res = GameDefinition.Warhammer40K_RogueTrader.Resources;
-        public override void BeforeAdd(BeforeAddCollectionItemArgs args)
-        {
-            args.Obj.Add("m_Blueprint", args.Blueprint);
-            args.Obj.Add("m_PathRank", 1);
-        }
-
-        public override IReadOnlyList<IBlueprintMetadataEntry> GetAvailableEntries(IEnumerable<IGameDataObject> current)
-        {
-            var ids = new HashSet<string>(current.Select(x => ((W40KRTSoulMarkSourceModel)x.Ref).Blueprint), System.StringComparer.Ordinal);
-            var projects = Res.Blueprints.GetEntries(Warhammer40KRogueTrader.W40KRTBlueprintProvider.ColonyProject).Where(p => p.Name.Original.ILike("soulmark"));
-            return Res.Blueprints.GetEntries(Warhammer40KRogueTrader.W40KRTBlueprintProvider.Answer).Concat(projects)
-                .Where(x => !ids.Contains(x.Id))
-                .OrderBy(x => x.DisplayName)
-                .ToArray();
-        }
     }
 }

@@ -105,29 +105,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             }
             else if (Type.IsCharacter() && Type != UnitEntityType.Pet) {
                 var soulMarks = Ref.Facts.Items.OfType<W40KRTSoulMarkFactItemModel>().ToArray();
-                var heretical = soulMarks.FirstOrDefault(sm => sm.Blueprint.Eq("175d1fd853b24f188a4078306ca066ad"));
-                var dogmatic = soulMarks.FirstOrDefault(sm => sm.Blueprint.Eq("1aa7cb5ae17c4ed19aa2596b6bcca9d3"));
-                var iconoclast = soulMarks.FirstOrDefault(sm => sm.Blueprint.Eq("676567cf7bb8459abded7ee617d1625e"));
-                var biographyProperties = new List<IGameData>();
-                if (iconoclast is object) biographyProperties.Add(GameDataModels.Integer("Iconoclast", iconoclast, i => i.Rank - 1, (i, v) => i.Rank = v + 1, 0, int.MaxValue));
-                if (dogmatic is object) biographyProperties.Add(GameDataModels.Integer("Dogmatic", dogmatic, i => i.Rank - 1, (i, v) => i.Rank = v + 1, 0, int.MaxValue));
-                if (heretical is object) biographyProperties.Add(GameDataModels.Integer("Heretical", heretical, i => i.Rank - 1, (i, v) => i.Rank = v + 1, 0, int.MaxValue));
-
-                if (iconoclast is object) biographyProperties.Add(GameDataModels.Object("Iconoclast", new[] {
-                    GameDataModels.RowList(iconoclast.Sources, x => GameDataModels.Object(x.DisplayName(Res), new[] {
-                        GameDataModels.Integer("Rank", x, sm => sm.PathRank, (sm, v) => sm.PathRank = v)
-                    }, x), x => x.PathRank > 0, new W40KRTSoulMarkSourceCollectionWriter(), itemName: "Choice")
-                }, isCollapsable: true));
-                if (dogmatic is object) biographyProperties.Add(GameDataModels.Object("Dogmatic", new[] {
-                    GameDataModels.RowList(dogmatic.Sources, x => GameDataModels.Object(x.DisplayName(Res), new[] {
-                        GameDataModels.Integer("Rank", x, sm => sm.PathRank, (sm, v) => sm.PathRank = v)
-                    }, x), x => x.PathRank > 0, new W40KRTSoulMarkSourceCollectionWriter(), itemName: "Choice")
-                }, isCollapsable: true));
-                if (heretical is object) biographyProperties.Add(GameDataModels.Object("Heretical", new[] {
-                    GameDataModels.RowList(heretical.Sources, x => GameDataModels.Object(x.DisplayName(Res), new[] {
-                        GameDataModels.Integer("Rank", x, sm => sm.PathRank, (sm, v) => sm.PathRank = v)
-                    }, x), x => x.PathRank > 0, new W40KRTSoulMarkSourceCollectionWriter(), itemName: "Choice")
-                }, isCollapsable: true));
+                var biographyProperties = W40KRTBiography.CreateProperties((W40KRTBlueprintProvider)Res.Blueprints, soulMarks);
 
                 biographyProperties.Add(GameDataModels.Object("Soul Mark", new[] {
                     GameDataModels.RowList(Ref.Facts.Items, x => GameDataModels.Object(x.DisplayName(Res), new[] {

@@ -96,7 +96,7 @@
                         <span class="oi oi-arrow-thick-top"></span>
                     </button>
                 }
-                <button class="btn btn-sm btn-danger" title="Remove feature" disabled="@(!Unit.Feats.IsRemoveEnabled)" @onclick="() => RemoveFeature(feature)">
+                <button class="btn btn-sm btn-danger" title="Remove feature" disabled="@(!Unit.Feats.CanRemove(feature))" @onclick="() => RemoveFeature(feature)">
                     <span class="oi oi-trash"></span>
                 </button>
             </div>

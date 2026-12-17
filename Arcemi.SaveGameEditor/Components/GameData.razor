@@ -157,7 +157,7 @@ else if (Data is IGameDataList listData) {
                             }
                             @if (listData.Entries.IsRemoveEnabled) {
                                 <div class="col-md-2">
-                                    <button class="btn btn-sm btn-danger" @onclick="() => listData.Entries.Remove(listEntry)">
+                                    <button class="btn btn-sm btn-danger" @onclick="() => OnListDataRemoveClicked(listData, listEntry)">
                                         <span class="oi oi-trash"></span>
                                     </button>
                                 </div>
@@ -170,7 +170,7 @@ else if (Data is IGameDataList listData) {
         else {
             <AccordionContainer>
                 @foreach (var listEntry in listData.Entries.Where(e => !Term.HasValue() || listData.SearchPredicate is null || listData.SearchPredicate(e, Term))) {
-                    <Accordion HeaderText="@listEntry.Name" IsRemoveEnabled="listData.Entries.IsRemoveEnabled" OnRemove="() => OnListDataRemoveClicked(listData, listEntry)">
+                    <Accordion HeaderText="@listEntry.Name" IsRemoveEnabled="listData.Entries.IsRemoveEnabled" OnRemove="() => RemoveListEntry(listData, listEntry)">
                         <div class="row">
                             <GameData Data="@listEntry" Parent="@listData" ActionInvoked="NotifyActionInvokedAsync" ShowHeader="false"></GameData>
                         </div>
@@ -324,6 +324,7 @@ else if (Data is IGameDataObject objData) {
     private bool SelectedListEntryIsInvalid => string.IsNullOrEmpty(AddListEntryBlueprint);
     private async Task SelectListEntryAsync(IGameModelCollection<IGameDataObject> list, string itemName)
     {
+        AddListEntryBlueprint = null;
         CurrentList = list;
         CurrentListItemName = itemName;
         await modalAddListEntry.OpenAsync();
@@ -331,17 +332,30 @@ else if (Data is IGameDataObject objData) {
 
     private async Task AddListEntryAsync()
     {
+        if (SelectedListEntryIsInvalid || !CurrentList.AvailableEntries.Any(entry => entry.Id == AddListEntryBlueprint)) {
+            return;
+        }
         CurrentList.AddByBlueprint(AddListEntryBlueprint);
+        await NotifyActionInvokedAsync();
         await modalAddListEntry.CloseAsync();
     }
 
-    private void OnListDataRemoveClicked(IGameDataList list, IGameDataObject item)
+    private async Task OnListDataRemoveClicked(IGameDataList list, IGameDataObject item)
     {
-        if (list.Entries.Remove(item)){
+        if (RemoveListEntry(list, item)) {
+            await NotifyActionInvokedAsync();
+        }
+    }
+
+    private bool RemoveListEntry(IGameDataList list, IGameDataObject item)
+    {
+        if (list.Entries.Remove(item)) {
             StateHasChanged();
+            return true;
         }
         else {
             Logger.Current.Information("Failed to remove " + item?.Name);
+            return false;
         }
     }
 }

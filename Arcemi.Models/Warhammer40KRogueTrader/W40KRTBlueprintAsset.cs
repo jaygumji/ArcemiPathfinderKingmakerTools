@@ -13,6 +13,15 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 
     public class W40KRTBlueprintAssetData
     {
+        private W40KRTSoulMarkShift _shift;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        internal W40KRTSoulMarkShift SoulMarkShift
+        {
+            get => _shift;
+            set => _shift = value is { Value: > 0 } ? value : null;
+        }
+
         public W40KRTRankEntry[] RankEntries { get; set; }
         public string[] FactGrants { get; set; }
 
@@ -33,6 +42,19 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 
         [JsonProperty("m_Description")]
         public W40KRTBlueprintAssetLocalization Description { get; set; }
+    }
+
+    internal sealed class W40KRTSoulMarkShift
+    {
+        public string Direction { get; set; }
+        public int Value { get; set; }
+        public ShiftDescription Description { get; set; }
+
+        internal sealed class ShiftDescription : W40KRTBlueprintAssetLocalization
+        {
+            [JsonProperty("m_Key")]
+            public string Key { get; set; }
+        }
     }
 
     public class W40KRTRankEntry

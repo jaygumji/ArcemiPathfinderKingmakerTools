@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
@@ -41,15 +42,26 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public IGameUnitEquippedEntry Wrist => GetSlot(nameof(Wrist));
         public IGameUnitEquippedEntry Shoulders => GetSlot(nameof(Shoulders));
 
+        internal IEnumerable<W40KDHGameUnitEquippedEntry> Slots =>
+            (_bodySlots?.Values ?? Array.Empty<IGameUnitEquippedEntry>())
+                .Concat(HandsEquipmentSets.SelectMany(set => new[] { set.Primary, set.Secondary }))
+                .Concat(QuickSlots).OfType<W40KDHGameUnitEquippedEntry>();
+
         private IGameUnitEquippedEntry GetSlot(string name) => _bodySlots?.GetValueOrDefault(name);
     }
 
     internal sealed record W40KDHGameUnitHandsEquippedEntry(IGameUnitEquippedEntry Primary, IGameUnitEquippedEntry Secondary)
         : IGameUnitHandsEquippedEntry;
 
-    internal sealed record W40KDHGameUnitEquippedEntry(string ItemId) : IGameUnitEquippedEntry
+    internal sealed class W40KDHGameUnitEquippedEntry(string id, string slot, OwlSlotField field) : IGameUnitEquippedEntry
     {
+        internal string Slot { get; } = slot;
+        internal OwlSlotField Field { get; } = field;
+        internal string OriginalId { get; } = id;
+        internal string ItemId { get; set; } = id;
         public object ItemRef => ItemId;
+        public IGameEquipmentEditor Editor { get; internal set; }
         public bool IsReadOnly => true;
+        public bool CanEditCharges => true;
     }
 }

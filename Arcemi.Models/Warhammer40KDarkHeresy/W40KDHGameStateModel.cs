@@ -17,19 +17,11 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                         resources.Blueprints.GetNameOrBlueprint(objective.Blueprint),
                         objective.State.OrIfEmpty("Unknown"))).ToArray())).ToArray());
             }
-
-            var entries = new List<IGameData>();
-            if (player?.Investigations is { } investigations) {
-                if (investigations.Cases.HasValue) entries.Add(GameDataModels.Integer("Cases", investigations, x => x.Cases.Value));
-                if (investigations.Clues.HasValue) entries.Add(GameDataModels.Integer("Clues", investigations, x => x.Clues.Value));
-                if (investigations.Conclusions.HasValue) entries.Add(GameDataModels.Integer("Conclusions", investigations, x => x.Conclusions.Value));
-            }
-            Sections = entries.Count > 0 ? new[] { GameDataModels.Object("Investigations", entries) } : Array.Empty<IGameDataObject>();
         }
 
-        public bool IsSupported => QuestBook is not null || Sections.Count > 0;
+        public bool IsSupported => QuestBook is not null;
         public IGameStateQuestBook QuestBook { get; }
-        public IReadOnlyList<IGameDataObject> Sections { get; }
+        public IReadOnlyList<IGameDataObject> Sections => Array.Empty<IGameDataObject>();
 
         private sealed record QuestBookModel(IReadOnlyList<IGameStateQuestEntry> Entries) : IGameStateQuestBook;
 

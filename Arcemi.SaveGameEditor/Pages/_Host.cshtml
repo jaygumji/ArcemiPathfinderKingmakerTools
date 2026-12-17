@@ -11,17 +11,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy"
-          content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws://localhost:* http://localhost:* https://localhost:*;" />
+          content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:@(Request.Host.Port);" />
     <title>Arcemi Editor @Program.Version</title>
     <base href="~/" />
     <link rel="icon" type="image/png" href="~/images/app-icon.png" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/bootstrap/bootstrap.min.css" asp-append-version="true" />
     <link href="~/css/main.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/css/startup.css" rel="stylesheet" asp-append-version="true" />
     <link href="arcemi-save-game-editor.styles.css" rel="stylesheet" />
 </head>
 <body>
     @await Html.PartialAsync("_EditorTitleBar")
-    <component type="typeof(Shared.EditorRoot)" render-mode="ServerPrerendered" />
+    <div id="editor-connecting" class="editor-splash">
+        <div class="editor-splash-content">
+            <img src="~/images/app-icon.png" alt="" width="62" height="62" />
+            <div>
+                <h1>Arcemi Save Game Editor</h1>
+                <p role="status">Opening editor…</p>
+            </div>
+        </div>
+    </div>
+    <component type="typeof(Shared.EditorRoot)" render-mode="Server" />
 
     @await Html.PartialAsync("_EditorErrorDialog")
     <div id="blazor-error-ui" role="alert">

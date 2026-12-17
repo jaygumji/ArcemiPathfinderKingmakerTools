@@ -37,10 +37,6 @@ module.exports = function createEditorWindow(options) {
         height: fit(state?.height, options.height, minHeight, workArea.height),
     });
 
-    if (state?.maximized === true) {
-        window.once('ready-to-show', () => window.maximize());
-    }
-
     window.once('close', () => {
         const { width, height } = window.getNormalBounds();
         const nextState = { width, height, maximized: window.isMaximized() };
@@ -54,6 +50,6 @@ module.exports = function createEditorWindow(options) {
         }
     });
 
-    finishStartup(window);
+    finishStartup(window, state?.maximized === true);
     return window;
 };

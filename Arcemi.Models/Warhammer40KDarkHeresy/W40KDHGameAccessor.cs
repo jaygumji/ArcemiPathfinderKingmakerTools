@@ -27,6 +27,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             Player = player;
             OwlParty = party;
             SharedInventory = party.Inventory;
+            Management = new W40KDHManagementModel(player, Definition.Resources);
             State = new W40KDHGameStateModel(player?.Data, Definition.Resources);
             SharedStash = player?.Inventory ?? new W40KDHInventoryModel("Shared stash", null, Definition.Resources, writable: false);
             var units = party.Data.Units;
@@ -37,7 +38,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
             Party = new W40KDHGamePartyModel(units, player);
             Characters = new GameModelCollection<IGameUnitModel>(
-                units.Select(unit => (IGameUnitModel)new W40KDHGameUnitModel(this, unit, party.GetProgression(unit), party.GetAdvancements(unit), party.GetName(unit, header.PlayerCharacterName), party.GetFeats(unit))).ToArray(),
+                units.Select(unit => (IGameUnitModel)new W40KDHGameUnitModel(this, unit, party.GetProgression(unit), party.GetAdvancements(unit), party.GetName(unit, header.PlayerCharacterName), party.GetTalents(unit))).ToArray(),
                 GameModelCollectionWriter<IGameUnitModel>.ReadOnly);
             MainCharacter = Characters.Single(unit => unit.Type == UnitEntityType.Player);
         }
@@ -54,7 +55,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public IGameModelCollection<IGameUnitModel> Characters { get; }
         public IGameInventoryModel SharedInventory { get; }
         public IGameInventoryModel SharedStash { get; }
-        public IGameManagementModel Management { get; } = new W40KDHUnsupportedManagementModel();
+        public IGameManagementModel Management { get; }
         public IGameStateModel State { get; }
         public IGameOperationEvents OperationEvents { get; }
 
@@ -97,9 +98,10 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         private readonly W40KDHParsedUnitStats _unit;
 
         private readonly W40KDHUnitName _name;
+        private readonly W40KDHTalentModel _talents;
 
         public W40KDHGameUnitModel(W40KDHGameAccessor game, W40KDHParsedUnitStats unit, W40KDHProgressionModel progression,
-            IReadOnlyList<W40KDHAdvancementStat> advancements, W40KDHUnitName name, IGameModelCollection<IGameUnitFeatEntry> feats)
+            IReadOnlyList<W40KDHAdvancementStat> advancements, W40KDHUnitName name, W40KDHTalentModel talents)
         {
             _unit = unit;
             _name = name;
@@ -117,11 +119,8 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             Body = unit.Body;
             SpellCaster = new W40KDHUnsupportedSpellCasterModel();
             var blueprints = game.Definition.Resources.Blueprints;
-            Feats = feats;
-            Abilities = new GameModelCollection<IGameUnitAbilityEntry>(unit.FactStatuses.Where(fact => fact.Category == "Abilities")
-                .Select(fact => (IGameUnitAbilityEntry)new W40KDHAbilityEntry(
-                    blueprints.GetNameOrBlueprint(fact.Blueprint), fact.Blueprint, fact.IsActive)).ToArray(),
-                GameModelCollectionWriter<IGameUnitAbilityEntry>.ReadOnly);
+            _talents = talents;
+            Feats = talents.Feats;
             Buffs = new GameModelCollection<IGameUnitBuffEntry>(unit.FactStatuses.Where(fact => fact.Category == "Buffs")
                 .Select(fact => (IGameUnitBuffEntry)new W40KDHBuffEntry(
                     blueprints.GetNameOrBlueprint(fact.Blueprint), fact.Blueprint, fact.IsActive)).ToArray(),
@@ -153,7 +152,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public IGameUnitBodyModel Body { get; }
         public IGameUnitSpellCasterModel SpellCaster { get; }
         public IGameModelCollection<IGameUnitFeatEntry> Feats { get; }
-        public IGameModelCollection<IGameUnitAbilityEntry> Abilities { get; }
+        public IGameModelCollection<IGameUnitAbilityEntry> Abilities => _talents.Abilities;
         public IGameModelCollection<IGameUnitBuffEntry> Buffs { get; }
         public IGameModelCollection<IGameUnitBuffEntry> UniqueBuffs { get; }
         public IReadOnlyList<IGameDataObject> Sections { get; }
@@ -183,19 +182,6 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public string Path => _resources.AppData is null ? null : _resources.GetPortraitsUri(Blueprint);
 
         public void Set(Portrait portrait) => throw new NotSupportedException();
-    }
-
-    internal sealed class W40KDHUnsupportedManagementModel : IGameManagementModel
-    {
-        public bool IsSupported => false;
-        public string DisplayName => "Management";
-        public ModelTypeName MemberTypeName { get; } = new ModelTypeName("Members", "Member");
-        public IGameModelCollection<IGameManagementMemberModelEntry> Members { get; } = GameModelCollection<IGameManagementMemberModelEntry>.Empty;
-        public IReadOnlyList<IGameManagementArmyModelEntry> Armies { get; } = Array.Empty<IGameManagementArmyModelEntry>();
-        public IReadOnlyList<IGameManagementTaskModelEntry> Tasks { get; } = Array.Empty<IGameManagementTaskModelEntry>();
-        public IGameDataObject Overview => null;
-        public IGameDataObject Resources => null;
-        public IGameDataObject Places => null;
     }
 
     internal sealed class W40KDHCompanionModel : IGameUnitCompanionModel

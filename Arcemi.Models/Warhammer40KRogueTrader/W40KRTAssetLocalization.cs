@@ -15,11 +15,11 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 {
     internal static class W40KRTAssetLocalization
     {
-        private const int CacheVersion = 6;
+        private const int CacheVersion = 7;
         private const string CacheFileName = "cache.asset-localization.json";
         private static readonly string[] NameSuffixes = { "displaynamestring", "displayname", "name" };
 
-        internal sealed record LoadResult(IReadOnlyDictionary<string, string> Names, bool CacheHit, string Warning);
+        internal sealed record LoadResult(IReadOnlyDictionary<string, string> Names, Dictionary<string, W40KRTBiographyChoice> Choices, bool CacheHit, string Warning);
 
         internal static string GetCachePath(string workingDirectory) =>
             workingDirectory.HasValue() ? Path.Combine(workingDirectory, CacheFileName) : null;
@@ -27,7 +27,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         public static async Task<LoadResult> LoadAsync(BlueprintProviderSetupArgs args,
             IReadOnlyList<BlueprintMetadataEntry> entries, FileInfo localeFile,
             Func<Dictionary<string, W40KRTLocalizationEntry>> loadLocale,
-            Func<Task<W40KRTBlueprintCachedData>> loadModdingData)
+            Func<bool, Task<W40KRTBlueprintCachedData>> loadModdingData)
         {
             var bundles = Path.Combine(args.GameFolder, "Bundles");
             var assets = new FileInfo(Path.Combine(bundles, "blueprint.assets"));
@@ -52,15 +52,16 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             if (!args.RebuildLocalizationCache) {
                 args.ReportProgress?.Invoke(BlueprintLoadStage.ReadingLocalizationCache);
                 var cached = ReadCache(cachePath, out cacheWarning);
-                if (cached?.Fingerprint == fingerprint && cached.Names is { Count: > 0 }) {
+                if (cached?.Fingerprint == fingerprint && cached.Names is { Count: > 0 } && cached.Choices is not null) {
                     Logger.Current.Information($"Rogue Trader localized names loaded from cache ({cached.Names.Count:N0} names, {timer.ElapsedMilliseconds} ms)");
-                    return new LoadResult(cached.Names, true, null);
+                    return new LoadResult(cached.Names, cached.Choices, true, null);
                 }
             }
 
             args.ReportProgress?.Invoke(BlueprintLoadStage.IndexingGameAssets);
             var locale = loadLocale();
-            var keys = ReadBlueprintKeys(pack.FullName, ReadSharedStrings(assets.FullName), entries, managedFolder, locale,
+            var choices = new Dictionary<string, W40KRTBiographyChoice>(StringComparer.Ordinal);
+            var keys = ReadBlueprintKeys(pack.FullName, ReadSharedStrings(assets.FullName), entries, managedFolder, locale, choices,
                 out var layoutWarning);
             var warning = JoinWarnings(cacheWarning, layoutWarning);
             var names = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -74,19 +75,21 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 
             // The archive identifies the exact display field when a packed blueprint only yields a candidate.
             args.ReportProgress?.Invoke(BlueprintLoadStage.ReadingModdingData);
-            var fallback = await loadModdingData();
+            bool requireBiography = choices.Count == 0;
+            var fallback = await loadModdingData(requireBiography);
+            fallback.CollectBiographyChoices(entries, locale, choices);
             foreach (var entry in entries) {
                 if (keys.TryGetValue(entry.Guid, out var name) && name.IsExact && names.ContainsKey(entry.Guid)) continue;
                 var text = fallback.FindDisplayName(entry.Guid, locale);
                 if (text.HasValue()) names[entry.Guid] = text;
             }
             // Retry the fallback next time if an installed archive could not be imported.
-            if (archive is null || fallback.IsValidCache(archive.LastWriteTimeUtc)) {
+            if (archive is null || fallback.IsValidCache(archive.LastWriteTimeUtc, requireBiography)) {
                 args.ReportProgress?.Invoke(BlueprintLoadStage.WritingLocalizationCache);
-                var writeWarning = WriteCache(cachePath, new NameCache(fingerprint, names));
-                return new LoadResult(names, false, JoinWarnings(warning, writeWarning));
+                var writeWarning = WriteCache(cachePath, new NameCache(fingerprint, names, choices));
+                return new LoadResult(names, choices, false, JoinWarnings(warning, writeWarning));
             }
-            return new LoadResult(names, false, JoinWarnings(warning,
+            return new LoadResult(names, choices, false, JoinWarnings(warning,
                 "The installed modding package could not be imported. The game asset names are in use."));
         }
 
@@ -136,7 +139,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 
         private static Dictionary<string, NameReference> ReadBlueprintKeys(string path, Dictionary<int, SharedString> strings,
             IReadOnlyList<BlueprintMetadataEntry> entries, string managedFolder, IReadOnlyDictionary<string, W40KRTLocalizationEntry> locale,
-            out string warning)
+            Dictionary<string, W40KRTBiographyChoice> choices, out string warning)
         {
             using var nameReader = TryCreateNameReader(managedFolder, out warning);
             var data = File.ReadAllBytes(path);
@@ -152,6 +155,13 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 Encoding.ASCII.GetBytes(entry.Guid.AsSpan(), expectedGuid);
                 record = FindRecordEnd(record, expectedGuid, entry.Name);
                 if (record.IsEmpty) continue;
+
+                if (W40KRTBiographyChoice.IsSource(entry) && nameReader?.ReadSoulMarkShift(record[..^33]) is { } shift) {
+                    var descriptionKey = strings.GetValueOrDefault(shift.SharedIndex)?.Key ?? shift.InlineKey;
+                    if (W40KRTBiographyChoice.Resolve(shift.Direction, shift.Points, descriptionKey, locale) is { } choice) {
+                        choices.TryAdd(entry.Guid, choice);
+                    }
+                }
 
                 var field = nameReader?.ReadDisplayName(record[..^33]);
                 var key = field is { } display
@@ -336,6 +346,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         private sealed record FileFingerprint(string Path, long Size, DateTime Timestamp);
         private sealed record CacheFingerprint(int Version, FileFingerprint Assets, FileFingerprint Pack, FileFingerprint Metadata,
             FileFingerprint Locale, FileFingerprint Modding, FileFingerprint Code, FileFingerprint GameCore, FileFingerprint SharedTypes);
-        private sealed record NameCache(CacheFingerprint Fingerprint, Dictionary<string, string> Names);
+        private sealed record NameCache(CacheFingerprint Fingerprint, Dictionary<string, string> Names,
+            Dictionary<string, W40KRTBiographyChoice> Choices);
     }
 }

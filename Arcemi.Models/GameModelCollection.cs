@@ -27,6 +27,7 @@ namespace Arcemi.Models
         bool IsAddEnabled { get; }
         bool IsImportEnabled => IsAddEnabled;
         bool IsRemoveEnabled { get; }
+        bool CanRemove(T model) => IsRemoveEnabled;
     }
     public class GameModelCollectionProjection<TIn, TOut> : IGameModelCollection<TOut>
     {
@@ -121,6 +122,7 @@ namespace Arcemi.Models
         public virtual bool IsRemoveEnabled => true;
         public abstract TGameModel Add(AddCollectionItemArgs args);
         public abstract TGameModel Insert(int index, AddCollectionItemArgs args);
+        public virtual bool CanRemove(TGameModel model) => IsRemoveEnabled;
         public abstract void Remove(RemoveCollectionItemArgs<TGameModel> args);
 
         public virtual IReadOnlyList<IBlueprintMetadataEntry> GetAvailableEntries(IEnumerable<TGameModel> current)
@@ -187,7 +189,7 @@ namespace Arcemi.Models
         bool IGameModelCollection.Remove(object model) => Remove((TGameModel)model);
         public bool Remove(TGameModel model)
         {
-            if (IsRemoveEnabled && _inner.Remove(model)) {
+            if (CanRemove(model) && _inner.Remove(model)) {
                 writer.Remove(new RemoveCollectionItemArgs<TGameModel>(model));
                 return true;
             }
@@ -196,8 +198,8 @@ namespace Arcemi.Models
 
         public void Clear()
         {
-            while (IsRemoveEnabled && _inner.Count > 0) {
-                var model = _inner[0];
+            if (!IsRemoveEnabled) return;
+            foreach (var model in _inner.ToArray()) {
                 Remove(model);
             }
         }
@@ -210,6 +212,7 @@ namespace Arcemi.Models
         public bool IsAddEnabled => writer is object && writer.IsAddEnabled;
         public bool IsImportEnabled => false;
         public bool IsRemoveEnabled => writer is object && writer.IsRemoveEnabled;
+        public bool CanRemove(TGameModel model) => IsRemoveEnabled && writer.CanRemove(model);
 
         public TGameModel AddByCode(string code)
         {

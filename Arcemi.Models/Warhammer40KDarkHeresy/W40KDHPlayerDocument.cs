@@ -20,20 +20,22 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             _savedMoney = Data.Money;
             MoneyText = _savedMoney?.ToString(CultureInfo.InvariantCulture);
             var writable = W40KDHOwlChecksums.CanUpdate(archive, PlayerEntry.Name, _player);
+            CanEditReputation = writable && Data.Reputation is not null;
             CanEditMoney = _savedMoney.HasValue && Data.MoneyOffset.HasValue && writable;
             Inventory = new W40KDHInventoryModel("Shared stash", Data.Stash, GameDefinition.Warhammer40K_DarkHeresy.Resources, writable);
         }
 
         public W40KDHPlayerData Data { get; }
         public W40KDHInventoryModel Inventory { get; }
-        public bool CanEdit => CanEditMoney || Inventory.CanEdit;
+        public bool CanEdit => CanEditMoney || Inventory.CanEdit || CanEditReputation;
+        public bool CanEditReputation { get; }
         public bool CanEditMoney { get; }
         public string MoneyText { get; set; }
 
         public void StageChanges(Dictionary<string, byte[]> changes)
         {
             long? money = CanEditMoney ? ReadMoneyValue() : null;
-            if (!Inventory.HasChanges && (!money.HasValue || money == _savedMoney)) return;
+            if (Data.Reputation?.HasChanges != true && !Inventory.HasChanges && (!money.HasValue || money == _savedMoney)) return;
 
             var player = (byte[])_player.Clone();
             Inventory.WriteTo(player);
@@ -45,12 +47,13 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 BinaryPrimitives.WriteInt64LittleEndian(field, money.Value);
             }
 
-            changes.Add(PlayerEntry.Name, player);
+            changes.Add(PlayerEntry.Name, CanEditReputation ? Data.Reputation.Write(player) : player);
         }
 
         public void AcceptChanges()
         {
             Inventory.AcceptChanges();
+            Data.Reputation?.AcceptChanges();
             if (CanEditMoney) _savedMoney = ReadMoneyValue();
         }
 

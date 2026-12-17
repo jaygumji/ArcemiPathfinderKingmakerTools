@@ -4,19 +4,23 @@
 <CascadingValue Value="Unit">
     <CascadingValue Value="Inventory">
         @if (Unit.Body.IsSupported) {
+            @if (Unit.Body.Armor?.Editor is not null || Unit.Body.QuickSlots.Any(slot => slot?.Editor is not null)
+                || Unit.Body.HandsEquipmentSets.Any(set => set.Primary?.Editor is not null)) {
+                <p class="text-muted">Equipment choices show single items from inventory by slot type. Check proficiencies and two-handed weapon requirements in game.</p>
+            }
             <div class="character-equipment-grid">
-                <CharacterEquipmentSlot Name="Head" Slot="Unit.Body.Head" ItemTypeId="BlueprintTypeId.ItemEquipmentHead" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Neck" Slot="Unit.Body.Neck" ItemTypeId="BlueprintTypeId.ItemEquipmentNeck" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Glasses" Slot="Unit.Body.Glasses" ItemTypeId="BlueprintTypeId.ItemEquipmentGlasses" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Armor" Slot="Unit.Body.Armor" ItemTypeId="BlueprintTypeId.ItemArmor" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Shoulders" Slot="Unit.Body.Shoulders" ItemTypeId="BlueprintTypeId.ItemEquipmentShoulders" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Shirt" Slot="Unit.Body.Shirt" ItemTypeId="BlueprintTypeId.ItemEquipmentShirt" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Ring #1" Slot="Unit.Body.Ring1" ItemTypeId="BlueprintTypeId.ItemEquipmentRing" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Belt" Slot="Unit.Body.Belt" ItemTypeId="BlueprintTypeId.ItemEquipmentBelt" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Ring #2" Slot="Unit.Body.Ring2" ItemTypeId="BlueprintTypeId.ItemEquipmentRing" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Gloves" Slot="Unit.Body.Gloves" ItemTypeId="BlueprintTypeId.ItemEquipmentGloves" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Wrist" Slot="Unit.Body.Wrist" ItemTypeId="BlueprintTypeId.ItemEquipmentWrist" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                <CharacterEquipmentSlot Name="Feet" Slot="Unit.Body.Feet" ItemTypeId="BlueprintTypeId.ItemEquipmentFeet" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
+                <CharacterEquipmentSlot Name="Head" Slot="Unit.Body.Head" ItemTypeId="BlueprintTypeId.ItemEquipmentHead" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Neck" Slot="Unit.Body.Neck" ItemTypeId="BlueprintTypeId.ItemEquipmentNeck" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Glasses" Slot="Unit.Body.Glasses" ItemTypeId="BlueprintTypeId.ItemEquipmentGlasses" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Armor" Slot="Unit.Body.Armor" ItemTypeId="BlueprintTypeId.ItemArmor" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Shoulders" Slot="Unit.Body.Shoulders" ItemTypeId="BlueprintTypeId.ItemEquipmentShoulders" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Shirt" Slot="Unit.Body.Shirt" ItemTypeId="BlueprintTypeId.ItemEquipmentShirt" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Ring #1" Slot="Unit.Body.Ring1" ItemTypeId="BlueprintTypeId.ItemEquipmentRing" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Belt" Slot="Unit.Body.Belt" ItemTypeId="BlueprintTypeId.ItemEquipmentBelt" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Ring #2" Slot="Unit.Body.Ring2" ItemTypeId="BlueprintTypeId.ItemEquipmentRing" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Gloves" Slot="Unit.Body.Gloves" ItemTypeId="BlueprintTypeId.ItemEquipmentGloves" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Wrist" Slot="Unit.Body.Wrist" ItemTypeId="BlueprintTypeId.ItemEquipmentWrist" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                <CharacterEquipmentSlot Name="Feet" Slot="Unit.Body.Feet" ItemTypeId="BlueprintTypeId.ItemEquipmentFeet" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
             </div>
             @if (Unit.Body.AdditionalSlots.ToArray() is { Length: > 0 } additionalSlots) {
                 <h3>Augments</h3>
@@ -34,15 +38,15 @@
             </h3>
             <div class="character-equipment-grid">
                 @for (var iSet = 0; iSet < Unit.Body.HandsEquipmentSets.Count; iSet++) {
-                    <CharacterEquipmentSlot Name="@("Set #" + (iSet+1) + " Primary")" Slot="Unit.Body.HandsEquipmentSets[iSet].Primary" ItemTypeId="BlueprintTypeId.ItemWeapon" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
-                    <CharacterEquipmentSlot Name="@("Set #" + (iSet+1) + " Secondary")" Slot="Unit.Body.HandsEquipmentSets[iSet].Secondary" ItemTypeId="BlueprintTypeId.ItemShield" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
+                    <CharacterEquipmentSlot Name="@("Set #" + (iSet+1) + " Primary")" Slot="Unit.Body.HandsEquipmentSets[iSet].Primary" ItemTypeId="BlueprintTypeId.ItemWeapon" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
+                    <CharacterEquipmentSlot Name="@("Set #" + (iSet+1) + " Secondary")" Slot="Unit.Body.HandsEquipmentSets[iSet].Secondary" ItemTypeId="BlueprintTypeId.ItemShield" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
                 }
             </div>
             @if (Unit.Body.QuickSlots.Count > 0) {
                 <h3>Quick slots</h3>
                 <div class="character-equipment-grid">
                     @for (var islot = 0; islot < Unit.Body.QuickSlots.Count; islot++) {
-                        <CharacterEquipmentSlot Name="@("Quickslot #" + (islot+1))" Slot="Unit.Body.QuickSlots[islot]" ItemTypeId="BlueprintTypeId.ItemEquipmentUsable" Callback="(s, e) => OnItemExecuteAsync(s, e)" />
+                        <CharacterEquipmentSlot Name="@("Quickslot #" + (islot+1))" Slot="Unit.Body.QuickSlots[islot]" ItemTypeId="BlueprintTypeId.ItemEquipmentUsable" OnEquipmentChanged="StateHasChanged" Callback="OnItemExecuteAsync" />
                     }
                 </div>
             }

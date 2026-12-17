@@ -1,3 +1,4 @@
+using ElectronNET;
 using ElectronNET.API;
 using ElectronNET.API.Entities;
 using Microsoft.AspNetCore.Hosting;
@@ -28,7 +29,7 @@ namespace Arcemi.SaveGameEditor
                 Show = false,
                 Width = 1440,
                 Height = 900,
-                BackgroundColor = "#f3f6f8",
+                BackgroundColor = "#172733",
                 IsRunningBlazor = true,
                 WebPreferences = new WebPreferences {
                     WebSecurity = true,
@@ -36,8 +37,10 @@ namespace Arcemi.SaveGameEditor
                 }
             };
 
-            var window = await Electron.WindowManager.CreateWindowAsync(options);
-            window.OnReadyToShow += () => window.Show();
+            // The Electron host reveals the window after the interactive editor or an error is rendered.
+            // Electron.NET only appends the assigned port automatically for its localhost default.
+            var port = ElectronNetRuntime.AspNetWebPort ?? throw new System.InvalidOperationException("The editor server has no assigned port.");
+            await Electron.WindowManager.CreateWindowAsync(options, $"http://127.0.0.1:{port}");
             Electron.App.WindowAllClosed += Electron.App.Quit;
         }
     }

@@ -1,5 +1,3 @@
-﻿@inject IGameResourcesProvider Resources
-
 <div class="col-md-1">
     <button class="btn btn-primary" @onclick="() => addBlueprintItemModal.OpenAsync()">
         <span class="oi oi-plus"></span>
@@ -8,7 +6,7 @@
         <Title>Add a new item</Title>
         <Body>
             <TabControl StartIndex="0">
-                @if (Resources.Blueprints.GetEntries(BlueprintTypeId.Item).Count > 0) {
+                @if (Inventory.GetAddableItems().Any()) {
                     <Tab Name="Search">
                         <Content>
                             <div class="row g-3">

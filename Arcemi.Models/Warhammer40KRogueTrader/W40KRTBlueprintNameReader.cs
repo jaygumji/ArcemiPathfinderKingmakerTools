@@ -61,6 +61,30 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             }
         }
 
+        public (string Direction, int Points, string InlineKey, int SharedIndex)? ReadSoulMarkShift(ReadOnlySpan<byte> record)
+        {
+            try {
+                var reader = new PackedFields(record);
+                if (!_identifiedTypes.TryGetValue(reader.ReadTypeId(), out var type)) return null;
+                var layout = GetLayout(type);
+                if (layout.ShiftIndex < 0) return null;
+                for (int i = 0; i < layout.ShiftIndex; i++) {
+                    SkipField(ref reader, layout.Fields[i], depth: 0);
+                }
+
+                // SoulMarkShift serializes Direction, Value, CheckByRank, Rank and Description.
+                var direction = reader.ReadInt32() switch { 1 => "Faith", 2 => "Hope", 3 => "Corruption", _ => null };
+                int points = reader.ReadInt32();
+                if (direction is null || points <= 0) return null;
+                reader.Skip(sizeof(bool) + sizeof(int));
+                var key = reader.ReadString();
+                return (direction, points, key.IsEmpty ? null : Encoding.UTF8.GetString(key), reader.ReadInt32());
+            }
+            catch (Exception ex) when (ex is InvalidDataException or TypeLoadException or FileNotFoundException or NotSupportedException) {
+                return null;
+            }
+        }
+
         private Layout GetLayout(Type type)
         {
             if (_layouts.TryGetValue(type, out var layout)) return layout;
@@ -68,7 +92,9 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             var fields = GetSerializedFields(type);
             var displayNameIndex = Array.FindIndex(fields, field =>
                 field.FieldType.FullName == LocalizedString && field.Name is "m_DisplayName" or "DisplayName");
-            layout = new Layout(fields.Select(field => GetFormat(field.FieldType)).ToArray(), displayNameIndex);
+            var shiftIndex = Array.FindIndex(fields, field =>
+                field.FieldType.FullName == "Kingmaker.UnitLogic.Alignments.SoulMarkShift" && field.Name == "SoulMarkShift");
+            layout = new Layout(fields.Select(field => GetFormat(field.FieldType)).ToArray(), displayNameIndex, shiftIndex);
             _layouts.Add(type, layout);
             return layout;
         }
@@ -209,7 +235,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 
         public void Dispose() => _metadata.Dispose();
 
-        private sealed record Layout(FieldFormat[] Fields, int DisplayNameIndex);
+        private sealed record Layout(FieldFormat[] Fields, int DisplayNameIndex, int ShiftIndex);
         private readonly record struct FieldFormat(FieldKind Kind, int Size = 0, Type ObjectType = null, bool IsIdentified = false);
 
         private enum FieldKind

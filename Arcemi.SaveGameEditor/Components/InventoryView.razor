@@ -68,7 +68,7 @@ else {
                     </button>
                     }
                     @if (Inventory.Items.IsRemoveEnabled){
-                        <button class="btn btn-sm btn-danger" title="Remove item" @onclick="() => RemoveItem(item)">
+                        <button class="btn btn-sm btn-danger" title="Remove item" disabled="@(!Inventory.Items.CanRemove(item))" @onclick="() => RemoveItem(item)">
                             <span class="oi oi-trash"></span>
                         </button>
                     }

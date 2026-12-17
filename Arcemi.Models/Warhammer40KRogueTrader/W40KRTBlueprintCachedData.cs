@@ -13,7 +13,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         {
         }
 
-        internal const int CurrentBlueprintDataVersion = 2;
+        internal const int CurrentBlueprintDataVersion = 3;
 
         public int BlueprintDataVersion { get; set; }
         public DateTime? TimestampUtc { get; set; }
@@ -21,9 +21,27 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         public Dictionary<string, W40KRTLocalization> Descriptions { get; set; } = new Dictionary<string, W40KRTLocalization>();
         public Dictionary<string, W40KRTBlueprintAsset> BlueprintAssets { get; set; } = new Dictionary<string, W40KRTBlueprintAsset>();
 
-        public bool IsValidCache(DateTime timestampUtc)
+        public bool IsValidCache(DateTime timestampUtc, bool requireBiography = true)
         {
-            return BlueprintDataVersion == CurrentBlueprintDataVersion && TimestampUtc == timestampUtc;
+            // Version 2 already contains all data needed outside Biography.
+            return TimestampUtc == timestampUtc && (BlueprintDataVersion == CurrentBlueprintDataVersion
+                || (!requireBiography && BlueprintDataVersion == 2));
+        }
+
+        internal void CollectBiographyChoices(IEnumerable<BlueprintMetadataEntry> entries,
+            IReadOnlyDictionary<string, W40KRTLocalizationEntry> locale, Dictionary<string, W40KRTBiographyChoice> choices)
+        {
+            foreach (var entry in entries) {
+                if (!W40KRTBiographyChoice.IsSource(entry) || choices.ContainsKey(entry.Guid)
+                    || BlueprintAssets?.TryGetValue(entry.Guid, out var asset) != true
+                    || asset?.Data?.SoulMarkShift is not { Value: > 0 } shift) {
+                    continue;
+                }
+                var key = (shift.Description?.Shared?.StringKey).OrIfEmpty(shift.Description?.Key);
+                if (W40KRTBiographyChoice.Resolve(shift.Direction, shift.Value, key, locale) is { } choice) {
+                    choices.TryAdd(entry.Guid, choice);
+                }
+            }
         }
 
         internal string FindDisplayName(string id, IReadOnlyDictionary<string, W40KRTLocalizationEntry> locale)

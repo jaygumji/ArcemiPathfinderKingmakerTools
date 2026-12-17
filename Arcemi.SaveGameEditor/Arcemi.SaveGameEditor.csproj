@@ -23,7 +23,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="compilerconfig.json" />
-    <EditorElectronHostFile Include="Properties/editor-window-state.js;Properties/custom_main.js;Properties/startup.html" />
+    <EditorElectronHostFile Include="Properties/editor-window-state.js;Properties/custom_main.js;Properties/startup.html;wwwroot/css/startup.css" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ElectronNET.Core" Version="0.6.0" />
@@ -46,6 +46,8 @@
       <_PatchedElectronHostPath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(ElectronIntermediateOutputPath)', 'host'))</_PatchedElectronHostPath>
     </PropertyGroup>
     <ItemGroup>
+      <!-- Electron.NET only discovers JS, JSON and HTML in the host directory. -->
+      <ElectronSourceFiles Include="$(_PatchedElectronHostPath)startup.css" />
       <_ElectronHostFiles Include="$(ElectronSourceFilesPath)\**\*"
                           Exclude="$(ElectronSourceFilesPath)\main.js;$(ElectronSourceFilesPath)\api\browserWindows.js" />
     </ItemGroup>

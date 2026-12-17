@@ -49,7 +49,10 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                     if (offset >= 4L + 20L * count && offset < stream.Length) index.TryAdd(id, offset);
                 }
                 var offsets = index.Values.Distinct().Order().Select(offset => (long)offset).Append(stream.Length).ToArray();
-                var candidates = AddableFeats.Concat(AddableItems)
+                var investigations = entries.Where(entry => GetRuntimeType(entry) is
+                    "Kingmaker.Framework.DetectiveSystem.BlueprintCase" or "Kingmaker.Framework.DetectiveSystem.BlueprintCaseQuestion"
+                    or "Kingmaker.Framework.DetectiveSystem.BlueprintClue" or "Kingmaker.Framework.DetectiveSystem.BlueprintConclusion");
+                var candidates = AddableFeats.Concat(AddableItems).Concat(investigations)
                     .Select(entry => (Entry: entry, Offset: index.GetValueOrDefault(Guid.ParseExact(entry.Guid, "N"))))
                     .Where(candidate => candidate.Offset != 0).OrderBy(candidate => candidate.Offset);
                 foreach (var (entry, offset) in candidates) {
@@ -59,7 +62,11 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                     var data = reader.ReadBytes((int)(end - offset)).AsSpan();
                     if (data.Length < 25 || !data.EndsWith(Encoding.ASCII.GetBytes(entry.Guid))) continue;
 
-                    var name = IsComponentless(data) ? ReadComponentlessName(data, localization) : null;
+                    var name = GetRuntimeType(entry) switch {
+                        "Kingmaker.Framework.DetectiveSystem.BlueprintConclusion" when data.Length > 60 => ReadLocalizedString(data[60..], localization),
+                        "Kingmaker.Framework.DetectiveSystem.BlueprintClue" when data.Length > 59 => ReadLocalizedString(data[59..], localization),
+                        _ => IsComponentless(data) ? ReadComponentlessName(data, localization) : null
+                    };
                     SetName(entry, name ?? ReadLocalizedName(data[25..], localization));
                 }
             }

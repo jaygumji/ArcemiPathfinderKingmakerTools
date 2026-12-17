@@ -5,6 +5,8 @@
     const close = document.getElementById('editor-error-close');
     const status = document.getElementById('editor-error-status');
     const pending = [];
+    let finishStartup;
+    const startup = new Promise(resolve => { finishStartup = resolve; });
     let reloadRequired = false;
 
     function show(details, requiresReload) {
@@ -36,6 +38,7 @@
         status.textContent = '';
         if (!dialog.open) dialog.showModal();
         text.scrollTop = 0;
+        finishStartup('error');
     }
 
     document.getElementById('editor-error-copy').addEventListener('click', async () => {
@@ -59,7 +62,18 @@
         if (pending.length) show(pending.shift(), false);
     });
 
-    window.arcemiErrors = { showRecoverable: details => show(details, false) };
+    window.arcemiErrors = {
+        showRecoverable: details => show(details, false),
+        startup,
+        // Electron only uses this shorter deadline on the initial hidden page.
+        get firstStartup() {
+            return Promise.race([startup, new Promise(resolve => {
+                setTimeout(() => {
+                    if (!document.querySelector('[data-editor-connected]')) resolve('retry');
+                }, 10_000);
+            })]);
+        },
+    };
     window.addEventListener('error', event => {
         if (event.error || event.message) show(event.error?.stack || event.message, true);
         else if (event.target instanceof HTMLScriptElement && event.target.src.includes('blazor.server.js')) {
@@ -71,7 +85,28 @@
     });
 
     const circuitBanner = document.getElementById('blazor-error-ui');
-    function checkFatalReport() {
+    let splash = document.getElementById('editor-connecting');
+    let connectionTimer = splash && setTimeout(() => {
+        const completed = performance.getEntriesByType('resource')
+            .map(entry => new URL(entry.name).pathname)
+            .filter(path => path.startsWith('/_blazor/') || path.endsWith('/blazor.server.js'));
+        show('Blazor did not render the first interactive component within 45 seconds. '
+            + 'Check whether a VPN, proxy or firewall is interfering with the local connection to 127.0.0.1.\n'
+            + 'Completed startup requests: ' + (completed.join(', ') || 'none'), true);
+    }, 45_000);
+
+    function checkEditorState() {
+        if (connectionTimer && document.querySelector('[data-editor-connected]')) {
+            clearTimeout(connectionTimer);
+            connectionTimer = null;
+            splash.querySelector('[role="status"]').textContent = 'Loading game data…';
+        }
+        if (splash && document.querySelector('[data-editor-ready]')) {
+            splash.remove();
+            splash = null;
+            finishStartup('ready');
+        }
+
         const report = document.querySelector('[data-editor-fatal-report]');
         if (report) show(report.dataset.editorFatalReport, true);
         else if (circuitBanner?.style.display === 'block') {
@@ -79,8 +114,8 @@
         }
     }
 
-    const observer = new MutationObserver(checkFatalReport);
+    const observer = new MutationObserver(checkEditorState);
     observer.observe(document.body, { childList: true, subtree: true });
     if (circuitBanner) observer.observe(circuitBanner, { attributes: true, attributeFilter: ['style'] });
-    checkFatalReport();
+    checkEditorState();
 })();

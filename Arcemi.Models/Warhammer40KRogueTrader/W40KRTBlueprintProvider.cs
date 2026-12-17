@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Diagnostics;
 using System.Threading.Tasks;
 
@@ -14,6 +15,10 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         private Lazy<Task<W40KRTBlueprintCachedData>> _moddingData;
         private Dictionary<string, W40KRTLocalizationEntry> _localizationFileEnGB;
 
+        private Dictionary<string, W40KRTBiographyChoice> _pendingChoices;
+        internal IReadOnlyDictionary<string, W40KRTBiographyEntry> BiographyChoices { get; private set; }
+            = new Dictionary<string, W40KRTBiographyEntry>();
+
         public W40KRTLocalizationCacheInfo LocalizationCache { get; private set; }
 
         public W40KRTBlueprintProvider() : base(LookupFullName, LookupId)
@@ -22,15 +27,24 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 
         protected override Task OnBeforeSetupAsync(BlueprintProviderSetupArgs args)
         {
+            BiographyChoices = new Dictionary<string, W40KRTBiographyEntry>();
             _localizedNames = null;
             _localizationFallback = null;
             _localizationFileEnGB = null;
-            _moddingData = new Lazy<Task<W40KRTBlueprintCachedData>>(() => Task.Run(() => LoadModdingDataAsync(args)));
+            _moddingData = CreateModdingLoader(args, requireBiography: false);
             return Task.CompletedTask;
         }
 
         protected override async Task OnBeforeSetEntriesAsync(BlueprintProviderSetupArgs args, IReadOnlyList<BlueprintMetadataEntry> entries)
         {
+            Task<W40KRTBlueprintCachedData> LoadFallbackAsync(bool requireBiography)
+            {
+                if (requireBiography) {
+                    _moddingData = CreateModdingLoader(args, requireBiography: true);
+                }
+                return _moddingData.Value;
+            }
+
             var timer = Stopwatch.StartNew();
             W40KRTAssetLocalization.LoadResult result = null;
             string warning = null;
@@ -38,8 +52,9 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 var localeFile = new FileInfo(Path.Combine(args.GameFolder, "WH40KRT_Data", "StreamingAssets", "Localization", "enGB.json"));
                 try {
                     result = await W40KRTAssetLocalization.LoadAsync(args, entries, localeFile,
-                        () => _localizationFileEnGB ??= LoadLocalizationFileEnGB(localeFile), () => _moddingData.Value);
+                        () => _localizationFileEnGB ??= LoadLocalizationFileEnGB(localeFile), LoadFallbackAsync);
                     _localizedNames = result?.Names;
+                    _pendingChoices = result?.Choices;
                     warning = result?.Warning;
                 }
                 catch (Exception ex) {
@@ -54,7 +69,10 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 
             if (_localizedNames is null) {
                 args.ReportProgress?.Invoke(BlueprintLoadStage.ReadingModdingData);
-                _localizationFallback = await _moddingData.Value;
+                _localizationFallback = await LoadFallbackAsync(true);
+                var choices = new Dictionary<string, W40KRTBiographyChoice>();
+                _localizationFallback.CollectBiographyChoices(entries, _localizationFileEnGB, choices);
+                _pendingChoices = choices;
                 var archive = args.GameFolder.HasValue() ? W40KRTModificationTemplateFile.FindArchive(args.GameFolder) : null;
                 if (archive is not null && !_localizationFallback.IsValidCache(archive.LastWriteTimeUtc)) {
                     warning = (warning + " The installed modding package could not be imported.").Trim();
@@ -68,15 +86,38 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 timer.Elapsed, warning);
         }
 
+        protected override Task OnAfterSetupAsync(BlueprintProviderSetupArgs args)
+        {
+            var entries = new Dictionary<string, W40KRTBiographyEntry>(StringComparer.OrdinalIgnoreCase);
+            foreach (var group in _pendingChoices.GroupBy(pair => pair.Value)) {
+                bool ambiguous = group.Skip(1).Any();
+                foreach (var (id, choice) in group) {
+                    if (TryGet(id, out var source)) {
+                        entries.TryAdd(id, new W40KRTBiographyEntry(source, choice, ambiguous));
+                    }
+                }
+            }
+            BiographyChoices = entries;
+            _pendingChoices = null;
+            return Task.CompletedTask;
+        }
+
         internal W40KRTBlueprintAssetData GetAssetData(string id) =>
             id.HasValue() && _moddingData?.Value.GetAwaiter().GetResult().BlueprintAssets?.TryGetValue(id, out var asset) == true
                 ? asset?.Data : null;
 
-        private static async Task<W40KRTBlueprintCachedData> LoadModdingDataAsync(BlueprintProviderSetupArgs args)
+        private static Lazy<Task<W40KRTBlueprintCachedData>> CreateModdingLoader(BlueprintProviderSetupArgs args, bool requireBiography) =>
+            new(() => Task.Run(() => LoadModdingDataAsync(args, requireBiography)));
+
+        private static async Task<W40KRTBlueprintCachedData> LoadModdingDataAsync(BlueprintProviderSetupArgs args, bool requireBiography)
         {
             var cache = await W40KRTBlueprintCachedData.LoadAsync(args.WorkingDirectory).ConfigureAwait(false);
             if (!args.GameFolder.HasValue()) return cache;
 
+            var archive = W40KRTModificationTemplateFile.FindArchive(args.GameFolder);
+            if (archive is null || cache.IsValidCache(archive.LastWriteTimeUtc, requireBiography)) {
+                return cache;
+            }
             var previousTimestamp = cache.TimestampUtc;
             var previousVersion = cache.BlueprintDataVersion;
             W40KRTModificationTemplateFile.LoadInto(args.GameFolder, cache);

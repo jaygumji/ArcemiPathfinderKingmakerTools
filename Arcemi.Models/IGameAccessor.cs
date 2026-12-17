@@ -386,6 +386,15 @@ namespace Arcemi.Models
     {
         object ItemRef { get; }
         bool IsReadOnly => false;
+        bool CanEditCharges => !IsReadOnly;
+        IGameEquipmentEditor Editor => null;
+    }
+
+    public interface IGameEquipmentEditor
+    {
+        IEnumerable<IGameItemEntry> AvailableItems { get; }
+        bool TryEquip(IGameItemEntry item);
+        bool TryUnequip();
     }
 
     public interface IGameUnitFactEntry

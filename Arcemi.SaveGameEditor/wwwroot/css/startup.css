@@ -1,0 +1,49 @@
+.editor-splash {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    display: grid;
+    place-items: center;
+    background: #172733;
+    color: #f3f6f8;
+    font: 15px system-ui, sans-serif;
+}
+
+.editor-splash-content {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 23px 16px;
+    width: min(358px, 90vw);
+    overflow: hidden;
+}
+
+.editor-splash-content h1 {
+    margin: 0 0 5px;
+    font: 650 21px system-ui, sans-serif;
+    color: inherit;
+}
+
+.editor-splash-content p {
+    margin: 0;
+    color: #c5d2dc;
+}
+
+.editor-splash-content::after {
+    content: "";
+    grid-column: 1 / -1;
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(#78cdbb, #78cdbb) left / 30% 100% no-repeat #304653;
+    animation: editor-sweep 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes editor-sweep {
+    to { background-position: right; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .editor-splash-content::after {
+        animation: none;
+    }
+}

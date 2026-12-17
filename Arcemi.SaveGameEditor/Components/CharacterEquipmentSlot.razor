@@ -32,9 +32,22 @@
                     </div>
                 </div>
             </div>
-            <div class="data-content">
-                @ItemName
-            </div>
+            @if (Slot?.Editor is null) {
+                <div class="data-content">@ItemName</div>
+            }
+            @if (Slot?.Editor is { } editor) {
+                var choices = editor.AvailableItems.OrderBy(item => item.Name).ToArray();
+                <select @key="Slot.ItemRef" class="form-select form-select-sm mt-1" aria-label="@($"Equipment for {Name}")"
+                        value="@ItemEntry?.UniqueId" disabled="@(ItemEntry is null && choices.Length == 0)" @onchange="ChangeEquipment">
+                    <option value="">@(ItemEntry is not null ? "Unequip" : choices.Length == 0 ? "No matching items" : "Equip from inventory…")</option>
+                    @if (ItemEntry is not null) {
+                        <option value="@ItemEntry.UniqueId">@ItemEntry.Name</option>
+                    }
+                    @foreach (var choice in choices) {
+                        <option value="@choice.UniqueId">@choice.Name</option>
+                    }
+                </select>
+            }
             @if (ItemEntry?.IsChargable ?? false) {
                 <div class="data-footer">
                     <div class="row">
@@ -42,11 +55,16 @@
                             <label>Charges</label>
                         </div>
                         <div class="col-md-6">
-                            @if (IsReadOnly || !ItemEntry.CanEditCharges) {
+                            @if (!Slot.CanEditCharges || !ItemEntry.CanEditCharges) {
                                 <span>@ItemEntry.Charges</span>
                             }
                             else {
-                                <input class="form-control" type="number" @bind="ItemEntry.Charges" />
+                                <input class="form-control" type="number" min="@ItemEntry.MinimumCharges"
+                                       aria-label="@($"Charges for {ItemEntry.Name}")"
+                                       @bind:get="ItemEntry.Charges" @bind:set="SetCharges" />
+                                @if (_chargeError != null) {
+                                    <span class="text-danger">@_chargeError</span>
+                                }
                             }
                         </div>
                     </div>
@@ -69,6 +87,25 @@
     [Parameter]
     public BlueprintTypeId ItemTypeId { get; set; }
 
+    [Parameter]
+    public EventCallback OnEquipmentChanged { get; set; }
+
+    private async Task ChangeEquipment(ChangeEventArgs args)
+    {
+        if (Slot?.Editor is not { } editor) return;
+        var id = args.Value?.ToString();
+        var changed = string.IsNullOrEmpty(id) ? editor.TryUnequip()
+            : editor.TryEquip(editor.AvailableItems.FirstOrDefault(item => item.UniqueId == id));
+        if (changed) await OnEquipmentChanged.InvokeAsync();
+    }
+
+    private string _chargeError;
+
+    private void SetCharges(int value)
+    {
+        _chargeError = ItemEntry.TrySetCharges(value) ? null : $"Enter at least {ItemEntry.MinimumCharges} charges.";
+    }
+
     private BlueprintType ItemType;
     private IGameItemEntry ItemEntry;
     private bool IsReadOnly => Slot?.IsReadOnly == true;
@@ -84,6 +121,7 @@
 
     protected override void OnParametersSet()
     {
+        _chargeError = null;
         if (Slot?.ItemRef is not null) {
             ItemEntry = Inventory.FindEquipped(Slot.ItemRef);
         }

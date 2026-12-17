@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using static Arcemi.Models.Warhammer40KDarkHeresy.W40KDHOwlFeatureWriter;
+using static Arcemi.Models.Warhammer40KDarkHeresy.W40KDHOwlObjectWriter;
 
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {

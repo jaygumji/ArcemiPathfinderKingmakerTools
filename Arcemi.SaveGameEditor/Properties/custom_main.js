@@ -3,7 +3,6 @@ const path = require('node:path');
 
 const icon = path.join(__dirname, 'app-icon.png');
 let splashWindow;
-let showTimer;
 let startupTimer;
 let startupComplete = false;
 let startupPhase;
@@ -30,7 +29,7 @@ exports.onStartup = () => {
             Menu.setApplicationMenu(null);
         }
 
-        if (!reporting && !startupComplete) showTimer = setTimeout(showSplash, 180);
+        if (!reporting && !startupComplete) showSplash();
         if (!startupPhase) waitForStartup('Open the local Electron bridge');
     });
 };
@@ -53,30 +52,49 @@ exports.bridgeFailed = (error) => {
     reportCrash(`Could not bind the local Electron bridge. ${error.code || ''} ${error.message}`);
 };
 
-exports.finishStartup = (window) => {
+exports.finishStartup = (window, maximized) => {
     waitForStartup('Load the editor page', 120_000);
-    let loaded = false;
-    const finishIfReady = () => {
-        if (!loaded || !window.isVisible() || reporting) return;
+    const contents = window.webContents;
+    let navigation = 0;
+    let retried = false;
+    const onNavigation = (_event, _url, inPlace, mainFrame) => {
+        if (mainFrame && !inPlace) navigation++;
+    };
+    const onLoad = async () => {
+        if (contents.getURL() === 'about:blank') return;
+        const current = navigation;
+        waitForStartup('Start the interactive editor', 120_000);
+        try {
+            // A painted HTML shell can still be waiting for Blazor. Keep the small splash
+            // until the renderer has a usable page or a report the user can act on.
+            const result = await contents.executeJavaScript(
+                retried ? 'window.arcemiErrors?.startup' : 'window.arcemiErrors?.firstStartup');
+            if (window.isDestroyed() || current !== navigation || quitting || reporting) return;
+            if (result === 'retry' && !retried) {
+                retried = true;
+                contents.reloadIgnoringCache();
+                return;
+            }
+        } catch (error) {
+            if (window.isDestroyed() || current !== navigation || quitting || reporting) return;
+            console.warn('Could not check the editor startup state:', error.message);
+        }
+
+        contents.removeListener('did-start-navigation', onNavigation);
+        contents.removeListener('did-finish-load', onLoad);
         startupComplete = true;
         clearTimeout(startupTimer);
-    };
-    const onLoad = () => {
-        if (window.webContents.getURL() === 'about:blank') return;
-        window.webContents.removeListener('did-finish-load', onLoad);
-        loaded = true;
-        finishIfReady();
+        if (maximized) window.maximize();
+        window.show();
+        hideSplash();
     };
 
-    window.webContents.on('did-finish-load', onLoad);
+    contents.on('did-start-navigation', onNavigation);
+    contents.on('did-finish-load', onLoad);
     window.webContents.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
         if (!startupComplete && isMainFrame && code !== -3) {
             reportCrash(`Could not load the local editor page. ${description} (${code}).`);
         }
-    });
-    window.once('show', () => {
-        hideSplash();
-        finishIfReady();
     });
     window.once('closed', () => {
         clearTimeout(startupTimer);
@@ -117,7 +135,9 @@ function showSplash() {
     });
 
     splashWindow = window;
-    window.once('ready-to-show', () => window.show());
+    window.once('ready-to-show', () => {
+        if (!window.isDestroyed() && !reporting && !startupComplete) window.show();
+    });
     window.loadFile(path.join(__dirname, 'startup.html')).catch((error) => {
         console.warn('Could not show the startup screen:', error.message);
         if (!window.isDestroyed()) window.hide();
@@ -125,7 +145,6 @@ function showSplash() {
 }
 
 function hideSplash() {
-    clearTimeout(showTimer);
     if (splashWindow && !splashWindow.isDestroyed()) {
         splashWindow.destroy();
     }
@@ -147,7 +166,6 @@ exports.watchBackend = (backend) => {
 async function reportCrash(details) {
     if (quitting || reporting) return;
     reporting = true;
-    clearTimeout(showTimer);
     clearTimeout(startupTimer);
     await app.whenReady();
     if (splashWindow && !splashWindow.isDestroyed()) splashWindow.hide();

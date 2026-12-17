@@ -9,17 +9,21 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
     internal sealed class W40KDHInventoryModel : IGameInventoryModel, IGameItemSection
     {
         private readonly InventoryItem[] _items;
+        private readonly GameModelCollectionWriter<IGameItemEntry> _writer;
+        private readonly HashSet<string> _equipped = new(StringComparer.Ordinal);
         private readonly List<(InventoryItem Item, W40KDHItemTemplate Template, string FactId)> _added = new();
         private readonly Dictionary<string, W40KDHItemTemplate> _templates = new(StringComparer.OrdinalIgnoreCase);
-        private int _savedAdditionCount;
+        private bool _collectionChanged;
+        private readonly W40KDHOwlRemovals _removals;
         private readonly IGameResourcesProvider _resources;
         internal OwlRecordList Records { get; }
-        private readonly IReadOnlyDictionary<string, IGameItemEntry> _itemsById;
+        private readonly Dictionary<string, IGameItemEntry> _itemsById;
 
         public W40KDHInventoryModel(string name, W40KDHInventoryData data, IGameResourcesProvider resources, bool writable,
-            IReadOnlyDictionary<string, OwlWritableType> types = null)
+            IReadOnlyDictionary<string, OwlWritableType> types = null, W40KDHOwlRemovals removals = null)
         {
             _resources = resources;
+            _removals = removals;
             Name = name;
             Records = writable ? data?.Records : null;
             IsSupported = data is not null;
@@ -47,7 +51,9 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                     var template = new W40KDHItemTemplate(metadata.Guid, blueprintType, itemType, charges, data.ForceStackable);
                     if (W40KDHOwlItemWriter.Supports(types, template)) _templates.TryAdd(metadata.Guid, template);
                 }
-                if (_templates.Count > 0) writer = new W40KDHAdditionWriter<IGameItemEntry>(_ => _catalog, Add);
+                if (_templates.Count > 0 || _items.Any(CanRemove)) {
+                    writer = new W40KDHAdditionWriter<IGameItemEntry>(_ => _catalog, Add, _templates.Count > 0, CanRemove, Remove);
+                }
             }
             _catalog = _templates.Values.Select(template => {
                 var label = template.ItemType switch {
@@ -61,23 +67,48 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 return W40KDHAdditionWriter<IGameItemEntry>.Metadata(template.Blueprint, resources.Blueprints.GetNameOrBlueprint(template.Blueprint), type);
             }).ToArray();
             AddableTypes = _catalog.Select(entry => entry.Type).Distinct().OrderBy(type => type.DisplayName).ToArray();
-            Items = IsSupported
-                ? new GameModelCollection<IGameItemEntry>(_items, writer)
-                : GameModelCollection<IGameItemEntry>.Empty;
+            _writer = writer;
+            Refresh();
+        }
+
+        internal void Refresh(IEnumerable<string> equipped = null)
+        {
+            _equipped.Clear();
+            if (equipped is not null) _equipped.UnionWith(equipped);
+            var bag = _items.Concat(_added.Select(add => add.Item))
+                .Where(item => !_equipped.Contains(item.UniqueId) && _removals?.Removed(item.UniqueId) != true);
+            Items = IsSupported ? new GameModelCollection<IGameItemEntry>(bag, _writer) : GameModelCollection<IGameItemEntry>.Empty;
         }
 
         public string Name { get; }
         public bool IsSupported { get; }
         public IReadOnlyList<IGameItemSection> Sections { get; }
-        public IGameModelCollection<IGameItemEntry> Items { get; }
+        public IGameModelCollection<IGameItemEntry> Items { get; private set; }
         private readonly IBlueprintMetadataEntry[] _catalog;
         public IReadOnlyList<BlueprintType> AddableTypes { get; }
-        internal bool CanEdit => Items.IsAddEnabled || _items.Any(item => item.CanEditQuantity || item.CanEditCharges);
-        internal bool HasChanges => _items.Any(item => item.HasChanges) || _added.Count != _savedAdditionCount
+        internal bool CanEdit => Items.IsAddEnabled || Items.IsRemoveEnabled || _items.Any(item => item.CanEditQuantity || item.CanEditCharges);
+        internal bool HasChanges => _items.Any(item => item.HasChanges) || _collectionChanged
             || _added.Any(addition => addition.Item.HasChanges);
         internal bool HasAdditions => _added.Count > 0;
 
-        public IGameItemEntry FindEquipped(object itemRef) => itemRef is string id ? _itemsById.GetValueOrDefault(id) : null;
+        public IGameItemEntry FindEquipped(object itemRef) => itemRef is string id && _equipped.Contains(id) ? FindInstance(id) : null;
+
+        internal IGameItemEntry FindInstance(string id) => _removals?.Removed(id) != true
+            ? _itemsById.GetValueOrDefault(id) : null;
+
+        internal W40KDHItemTemplate Template(IGameItemEntry item) =>
+            item is InventoryItem entry ? entry.Template : null;
+
+        private bool CanRemove(IGameItemEntry item) => !_equipped.Contains(item.UniqueId)
+            && (_added.Any(entry => entry.Item == item) || _removals?.CanRemove(item.UniqueId) == true);
+
+        private void Remove(IGameItemEntry item)
+        {
+            if (_added.RemoveAll(entry => entry.Item == item) == 0) _removals.Remove(item.UniqueId);
+            else _itemsById.Remove(item.UniqueId);
+            _collectionChanged = true;
+        }
+
         public bool CanAddBlueprint(string blueprint) => blueprint is not null && _templates.ContainsKey(blueprint);
         public IEnumerable<IBlueprintMetadataEntry> GetAddableItems(string typeFullName) =>
             string.IsNullOrEmpty(typeFullName) ? _catalog : _catalog.Where(entry => entry.Type.FullName == typeFullName);
@@ -87,8 +118,10 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             if (!CanAddBlueprint(blueprint)) throw new ArgumentException("This item cannot be added to this Dark Heresy save.", nameof(blueprint));
             var template = _templates[blueprint];
             var item = new InventoryItem(new W40KDHItem(Guid.NewGuid().ToString("N"), template.Blueprint, template.ItemType,
-                1, null, template.Charges, null), Items.Count, _resources, template.Stackable, template.Charges > 0,
+                1, null, template.Charges, null, template), _items.Length + _added.Count, _resources, template.Stackable, template.Charges > 0,
                 template.Stackable, template.Charges > 0);
+            _collectionChanged = true;
+            _itemsById.Add(item.UniqueId, item);
             _added.Add((item, template, Guid.NewGuid().ToString("N")));
             return item;
         }
@@ -117,7 +150,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         {
             foreach (var item in _items) item.AcceptChanges();
             foreach (var addition in _added) addition.Item.AcceptChanges();
-            _savedAdditionCount = _added.Count;
+            _collectionChanged = false;
         }
 
         private static InventoryItem[] CreateItems(W40KDHInventoryData data, IGameResourcesProvider resources, bool writable)
@@ -176,6 +209,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             public string UniqueId => _item.Id;
             public string Type { get; }
             internal string ItemType => _item.Type;
+            internal W40KDHItemTemplate Template => _item.Template;
             public string Description => string.Empty;
             public int Index { get; }
             public bool IsChargable { get; }

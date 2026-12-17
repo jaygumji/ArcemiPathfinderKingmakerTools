@@ -11,7 +11,10 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         internal static readonly SaveEntry<byte[]> PartyEntry = new("party.owl", SaveGameFile.ReadBytes);
 
         private readonly byte[] _original;
+        private readonly W40KDHOwlRemovals _removals;
+        private readonly W40KDHEquipment _equipment;
         private readonly bool _canEditNames;
+        private readonly Dictionary<W40KDHParsedUnitStats, W40KDHParsedProgressionSelection[]> _repairs = new();
         private readonly IReadOnlyDictionary<W40KDHParsedUnitStats, W40KDHTalentModel> _talents;
         private readonly Dictionary<W40KDHParsedUnitStats, W40KDHUnitName> _names = new();
         private readonly IReadOnlyDictionary<W40KDHParsedUnitStats, W40KDHProgressionModel> _progressions;
@@ -23,7 +26,8 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             Data = W40KDHOwlTraversal.ReadParty(_original);
             var writable = W40KDHOwlChecksums.CanUpdate(archive, PartyEntry.Name, _original);
             _canEditNames = writable;
-            Inventory = new W40KDHInventoryModel("Party", Data.Inventory, GameDefinition.Warhammer40K_DarkHeresy.Resources, writable, Data.WritableFeatureTypes);
+            _removals = new W40KDHOwlRemovals(Data, _original, writable);
+            Inventory = new W40KDHInventoryModel("Party", Data.Inventory, GameDefinition.Warhammer40K_DarkHeresy.Resources, writable, Data.WritableFeatureTypes, _removals);
             var sharedOffsets = Data.Units.SelectMany(unit => unit.ProgressionSelections)
                 .Where(fact => fact.ActiveFactRankOffset.HasValue)
                 .GroupBy(fact => fact.ActiveFactRankOffset.Value)
@@ -37,17 +41,24 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             _progressions = Data.Units.ToDictionary(unit => unit,
                 unit => new W40KDHProgressionModel(unit, blueprints, writable, sharedProgressionOffsets));
             var types = Data.Scene is not null ? Data.WritableFeatureTypes : null;
+            if (writable && W40KDHOwlFeatureWriter.SupportsSources(types)) {
+                foreach (var unit in Data.Units.Where(unit => (unit.IsMainCharacter || unit.IsCompanion) && unit.AdvancementPathId.HasValue)) {
+                    var repairs = unit.ProgressionSelections.Where(fact => fact.MissingSource is not null && fact.FactId.HasValue()).ToArray();
+                    if (repairs.Length > 0) _repairs.Add(unit, repairs);
+                }
+            }
             _advancements = Data.Units.ToDictionary(unit => unit, unit => CreateStats(unit, writable, sharedOffsets, types));
-            _talents = Data.Units.ToDictionary(unit => unit, unit => new W40KDHTalentModel(unit, blueprints, _advancements[unit],
+            _talents = Data.Units.ToDictionary(unit => unit, unit => new W40KDHTalentModel(unit, blueprints, _advancements[unit], _removals,
                 writable && (unit.IsMainCharacter || unit.IsCompanion) && unit.FactList is not null && unit.EntityId.HasValue()
                     && types?.ContainsKey(W40KDHOwlFeatureWriter.FeatureBlueprintType) == true));
+            _equipment = new W40KDHEquipment(Data, Inventory, _removals, _original, writable, unit => _talents[unit].RefreshAbilities());
         }
 
         public W40KDHPartyData Data { get; }
         public W40KDHInventoryModel Inventory { get; }
         public bool CanEdit => Inventory.CanEdit || AllAdvancements.Any(stat => !stat.IsReadOnly)
             || _progressions.Values.Any(progression => progression.CanEdit) || _names.Values.Any(name => name.CanRename)
-            || _talents.Values.Any(talents => talents.Feats.IsAddEnabled);
+            || _talents.Values.Any(talents => talents.Feats.IsAddEnabled || talents.Feats.IsRemoveEnabled);
 
         private IEnumerable<W40KDHAdvancementStat> AllAdvancements => _advancements.Values.SelectMany(stats => stats);
 
@@ -69,11 +80,11 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
         public IReadOnlyList<W40KDHAdvancementStat> GetAdvancements(W40KDHParsedUnitStats unit) => _advancements[unit];
 
-        public IGameModelCollection<IGameUnitFeatEntry> GetFeats(W40KDHParsedUnitStats unit) => _talents[unit].Feats;
+        public W40KDHTalentModel GetTalents(W40KDHParsedUnitStats unit) => _talents[unit];
 
         public void StageChanges(Dictionary<string, byte[]> changes)
         {
-            if (!Inventory.HasChanges && !AllAdvancements.Any(stat => stat.HasChanged)
+            if (_repairs.Count == 0 && !_equipment.HasChanges && !Inventory.HasChanges && !AllAdvancements.Any(stat => stat.HasChanged)
                 && !_progressions.Values.Any(progression => progression.HasChanges) && !_names.Values.Any(name => name.HasChanged)
                 && !_talents.Values.Any(talents => talents.HasChanges)) return;
 
@@ -85,20 +96,41 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             }
 
             var pending = _advancements.Select(pair => (Unit: pair.Key, Stats: pair.Value.Where(stat => stat.NeedsInsertion).ToArray()))
-                .Where(pair => pair.Stats.Length > 0 || _talents[pair.Unit].HasAdditions).ToArray();
+                .Where(pair => pair.Stats.Length > 0 || _repairs.ContainsKey(pair.Unit) || _talents[pair.Unit].HasAdditions).ToArray();
             var parsed = Data;
-            if (pending.Length > 0 || Inventory.HasAdditions) {
+            if (pending.Length > 0 || Inventory.HasAdditions || _removals.HasRemovals || _equipment.HasEdits) {
                 var writer = new W40KDHOwlFeatureWriter(Data.WritableFeatureTypes, _original);
-                var added = pending.Select(pair => (pair.Unit.FactList,
-                    pair.Stats.Select(stat => stat.CreateFact(writer, pair.Unit.EntityId)).Concat(_talents[pair.Unit].CreateAdditions(writer)).ToArray())).ToList();
-                if (Inventory.HasAdditions) added.Add((Inventory.Records, Inventory.CreateAdditions(writer)));
-                bytes = W40KDHOwlFeatureWriter.Insert(bytes, Data.Scene, added);
+                var edits = new Dictionary<OwlRecordList, OwlListEdit>();
+                foreach (var (unit, stats) in pending) {
+                    var edit = new OwlListEdit {
+                        Additions = stats.Select(stat => stat.CreateFact(writer, unit.EntityId, unit.AdvancementPathId.Value))
+                            .Concat(_talents[unit].CreateAdditions(writer)).ToArray()
+                    };
+                    if (_repairs.TryGetValue(unit, out var repairs)) {
+                        foreach (var repair in repairs) writer.Repair(bytes, edit, repair, unit.AdvancementPathId.Value);
+                    }
+                    edits.Add(unit.FactList, edit);
+                }
+                if (Inventory.HasAdditions) {
+                    edits.Add(Inventory.Records, new OwlListEdit { Additions = Inventory.CreateAdditions(writer) });
+                }
+                _removals.Stage(bytes, edits);
+                var slots = _equipment.Stage(bytes, edits);
+                bytes = W40KDHOwlFeatureWriter.Apply(bytes, Data.Scene, edits, slots);
                 parsed = W40KDHOwlTraversal.ReadParty(bytes);
+                _removals.Verify(Data, parsed);
+                _equipment.Verify(parsed);
                 Inventory.VerifyAdditions(parsed.Inventory);
                 foreach (var (unit, stats) in pending) {
                     var reopened = parsed.Units.SingleOrDefault(candidate => candidate.EntityId == unit.EntityId);
                     if (reopened is null || stats.Any(stat => !reopened.ProgressionSelections.Any(stat.MatchesGrant))) {
                         throw new InvalidDataException("The new OWL advancement did not round-trip.");
+                    }
+                    foreach (var repair in _repairs.GetValueOrDefault(unit, Array.Empty<W40KDHParsedProgressionSelection>())) {
+                        if (!reopened.ProgressionSelections.Any(fact => fact.FactId == repair.FactId
+                            && fact.FeatureBlueprint == repair.FeatureBlueprint && fact.HasPreviewSource && fact.ActiveFactRankOffset.HasValue)) {
+                            throw new InvalidDataException("The repaired OWL advancement source did not round-trip.");
+                        }
                     }
                     _talents[unit].VerifyAdditions(reopened);
                 }
@@ -122,6 +154,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public void AcceptChanges()
         {
             Inventory.AcceptChanges();
+            _equipment.AcceptChanges();
             foreach (var name in _names.Values) name.AcceptChanges();
             foreach (var talents in _talents.Values) talents.AcceptChanges();
             foreach (var progression in _progressions.Values) progression.AcceptChanges();
@@ -145,7 +178,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
             var occupied = unit.ProgressionSelections.Select(fact => W40KDHAdvancementCatalog.Find(fact.FeatureBlueprint)?.Name)
                 .ToHashSet(StringComparer.Ordinal);
-            if (writable && types is not null && unit.FactList is not null && !string.IsNullOrEmpty(unit.EntityId)) {
+            if (writable && W40KDHOwlFeatureWriter.SupportsSources(types) && unit.AdvancementPathId.HasValue && unit.FactList is not null && !string.IsNullOrEmpty(unit.EntityId)) {
                 foreach (var (blueprint, definition) in W40KDHAdvancementCatalog.Grants) {
                     if (!occupied.Contains(definition.Name) && types.ContainsKey(definition.PointsPerRank == 5
                         ? W40KDHOwlFeatureWriter.AttributeType : W40KDHOwlFeatureWriter.SkillType)
@@ -208,11 +241,11 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             return true;
         }
 
-        public byte[] CreateFact(W40KDHOwlFeatureWriter writer, string owner) =>
-            writer.Create(owner, _newFactId, _blueprint, _definition.ComponentName, _rank, Step);
+        public byte[] CreateFact(W40KDHOwlFeatureWriter writer, string owner, uint pathId) =>
+            writer.Create(owner, _newFactId, _blueprint, _definition.ComponentName, _rank, Step, pathId);
 
         public bool MatchesGrant(W40KDHParsedProgressionSelection fact) =>
-            fact.IsFeatureFact && fact.ActiveFactRankOffset.HasValue && fact.Rank == _rank
+            fact.IsFeatureFact && fact.FactId == _newFactId && fact.HasPreviewSource && fact.ActiveFactRankOffset.HasValue && fact.Rank == _rank
             && string.Equals(fact.FeatureBlueprint, _blueprint, StringComparison.OrdinalIgnoreCase);
 
         public void WriteTo(byte[] party)

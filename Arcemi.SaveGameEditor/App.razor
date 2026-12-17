@@ -1,5 +1,6 @@
 ﻿@inject EditorConfiguration ConfigurationProvider
 @if (_initialized) {
+<span hidden data-editor-ready></span>
 <Router AppAssembly="@typeof(Program).Assembly">
     <Found Context="routeData">
         <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />

@@ -90,6 +90,9 @@ namespace Arcemi.Tests
                 var originalFeatCount = unit.Feats.Count;
                 var feat = Assert.Single(unit.Feats.AvailableEntries, entry => entry.DisplayName == "Combat Readiness");
                 Assert.False(unit.Feats.IsImportEnabled);
+                var pending = unit.Feats.AddByBlueprint(feat.Id);
+                Assert.True(unit.Feats.Remove(pending));
+                Assert.Contains(unit.Feats.AvailableEntries, entry => entry.Id == feat.Id);
                 var talent = unit.Feats.AddByBlueprint(feat.Id);
                 epione.Feats.AddByBlueprint(feat.Id);
                 const string rapidFire = "1eab0084318a45239345a4aa6b9c3feb";
@@ -307,7 +310,7 @@ namespace Arcemi.Tests
 
             Assert.Equal("519c3aa92ba74a1b997b7f788022602c", Resolve(aria.HandsEquipmentSets[0].Primary).Blueprint);
             Assert.Equal("298f1d2365864c919cfd094d0209ef08", Resolve(aria.HandsEquipmentSets[0].Secondary).Blueprint);
-            Assert.Null(aria.HandsEquipmentSets[1].Primary);
+            Assert.Null(aria.HandsEquipmentSets[1].Primary?.ItemRef);
             Assert.Equal("4087908acf454aefb2de4fd4950b4026", Resolve(epione.HandsEquipmentSets[0].Primary).Blueprint);
             Assert.Equal("6a0b75f7d93a48e4a1e89b87dd32bfce", Resolve(epione.HandsEquipmentSets[1].Primary).Blueprint);
             Assert.Equal("8c2a5683e27043e0af4e73bc0a50594b", Resolve(haymar.HandsEquipmentSets[0].Primary).Blueprint);
@@ -322,7 +325,7 @@ namespace Arcemi.Tests
             IGameItemEntry Resolve(IGameUnitEquippedEntry slot)
             {
                 Assert.NotNull(slot);
-                Assert.True(slot.IsReadOnly);
+                Assert.DoesNotContain(game.SharedInventory.Sections.Single().Items, entry => entry.UniqueId == (string)slot.ItemRef);
                 var item = game.SharedInventory.FindEquipped(slot.ItemRef);
                 Assert.NotNull(item);
                 Assert.Equal(slot.ItemRef, item.UniqueId);
@@ -357,7 +360,10 @@ namespace Arcemi.Tests
             Assert.False(medikits.TrySetCharges(0));
             Assert.False(weapon.IsChargable);
             Assert.False(weapon.TrySetCharges(3));
-            var singleUseItem = items.First(item => item.IsChargable && !item.IsStackable);
+            var singleUseItem = document.Game.Characters.SelectMany(unit => unit.Body.QuickSlots)
+                .Select(slot => document.Game.SharedInventory.FindEquipped(slot?.ItemRef))
+                .First(item => item is { IsChargable: true, IsStackable: false });
+            Assert.DoesNotContain(singleUseItem, items);
             Assert.True(singleUseItem.CanEditCharges);
             Assert.False(singleUseItem.CanEditQuantity);
             Assert.False(Money(document).IsReadOnly);
@@ -433,13 +439,94 @@ namespace Arcemi.Tests
                 Assert.True(quest.IsReadOnly);
                 Assert.All(quest.Objectives, objective => Assert.True(objective.IsReadOnly));
             });
-            Assert.Contains(document.Game.State.Sections, section => section.Name == "Investigations");
+            Assert.DoesNotContain(document.Game.State.Sections, section => section.Name == "Investigations");
+            Assert.Equal("Investigations", document.Game.Management.Overview.Name);
 
             Assert.True(document.CanSave);
             Assert.Contains(document.Game.Party.Data.Properties.OfType<IGameDataInteger>(),
                 entry => entry.Label == "Experience rate (%)" && entry.Value == 100 && entry.IsReadOnly);
             Assert.Contains(document.Game.Party.Data.Properties.OfType<IGameDataText>(),
                 entry => entry.Label == "Difficulty" && entry.Value == "Daring" && entry.IsReadOnly);
+        }
+
+        [Fact]
+        public void BetaInvestigationSummaryAppearsOnlyUnderInquisition()
+        {
+            var path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ITEMS_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            using var document = new SaveGameDocument(path);
+            Assert.True(document.Game.State.IsSupported);
+            Assert.NotNull(document.Game.State.QuestBook);
+            Assert.DoesNotContain(document.Game.State.Sections, section => section.Name == "Investigations");
+            var overview = document.Game.Management.Overview;
+            Assert.Equal("Investigations", overview.Name);
+            var counts = overview.Properties.OfType<IGameDataInteger>().ToArray();
+            Assert.Equal(new[] { "Cases", "Clues", "Conclusions" }, counts.Select(count => count.Label));
+            Assert.All(counts, count => Assert.True(count.IsReadOnly));
+            var lists = overview.Properties.OfType<IGameDataRowList>().ToArray();
+            Assert.Equal(counts.Where(count => count.Value > 0).Select(count => count.Value), lists.Select(list => list.Entries.Count));
+            Assert.Equal(lists.Length == 0, overview.Properties.OfType<IGameDataMessage>().Any());
+        }
+
+        [Fact]
+        public void BetaFactionReputationAddsAndUpdatesStandingsWithoutChangingOtherEntries()
+        {
+            var path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ITEMS_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) return;
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                Assert.True(document.Game.Management.IsSupported);
+                Assert.Equal("Investigations", document.Game.Management.Overview.Name);
+                var fields = Standings(document);
+                Assert.Equal(8, fields.Length);
+                Assert.All(fields, x => {
+                    Assert.False(x.IsReadOnly);
+                    Assert.Equal(0, x.Value);
+                });
+                var first = Path.Combine(directory.FullName, "first.zks");
+                var second = Path.Combine(directory.FullName, "second.zks");
+                var restored = Path.Combine(directory.FullName, "restored.zks");
+                fields[0].Value = 120;
+                fields[1].Value = -1;
+                document.Save(first, null);
+                using (var edited = new SaveGameDocument(first)) {
+                    var updated = Standings(edited);
+                    Assert.Equal(100, updated[0].Value);
+                    Assert.Equal(0, updated[1].Value);
+                    for (int i = 0; i < updated.Length; i++) {
+                        updated[i].Value = i + 1;
+                    }
+                    Money(edited).Value = "2468";
+                    edited.Save(second, null);
+                }
+                using (var reopened = new SaveGameDocument(second)) {
+                    Assert.Equal(Enumerable.Range(1, 8), Standings(reopened).Select(x => x.Value));
+                    Assert.Equal("2468", Money(reopened).Value);
+                    Assert.True(reopened.Game.Management.IsSupported);
+                }
+                fields[0].Value = 0;
+                document.Save(restored, null);
+                CompareArchives(path, restored, expectChanges: false);
+                using var before = ZipFile.OpenRead(path);
+                using var after = ZipFile.OpenRead(second);
+                foreach (var entry in before.Entries.Where(x => x.FullName is not ("player.owl" or "checksums"))) {
+                    Assert.Equal(ReadEntry(entry), ReadEntry(after.GetEntry(entry.FullName)));
+                }
+                var checksum = GameChecksumText(ReadEntry(after.GetEntry("player.owl")));
+                Assert.Contains("player.owl: " + checksum + "\n", Encoding.UTF8.GetString(ReadEntry(after.GetEntry("checksums"))));
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+
+            static IGameDataInteger[] Standings(SaveGameDocument save)
+            {
+                var list = Assert.Single(save.Game.Management.Resources.Properties.OfType<IGameDataRowList>());
+                return list.Entries.OrderBy(row => row.Name, StringComparer.Ordinal)
+                    .SelectMany(row => row.Properties.OfType<IGameDataInteger>()).ToArray();
+            }
         }
 
         [Fact]
@@ -571,6 +658,253 @@ namespace Arcemi.Tests
                 using var renamed = new SaveGameDocument(target);
                 Assert.Equal("Aria Van Holt", renamed.Game.MainCharacter.Name);
                 Assert.Equal(5, Stat(renamed.Game.MainCharacter, "Strength").Value);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void BetaRepairsMissingAdvancementSourcesAndAddsCompanionWillpower()
+        {
+            var path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_SOURCELESS_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                var repaired = Path.Combine(directory.FullName, "repaired.zks");
+                var repeated = Path.Combine(directory.FullName, "repeated.zks");
+                using var original = new SaveGameDocument(path);
+                original.Save(repaired, null);
+                using (var before = ZipFile.OpenRead(path))
+                using (var after = ZipFile.OpenRead(repaired)) {
+                    var party = ReadEntry(after.GetEntry("party.owl"));
+                    Assert.True(party.Length > before.GetEntry("party.owl").Length);
+                    Assert.Contains("party.owl: " + GameChecksumText(party) + "\n", Encoding.UTF8.GetString(ReadEntry(after.GetEntry("checksums"))));
+                    foreach (var entry in before.Entries.Where(entry => entry.FullName is not ("party.owl" or "checksums"))) {
+                        Assert.Equal(ReadEntry(entry), ReadEntry(after.GetEntry(entry.FullName)));
+                    }
+                }
+
+                using var reopened = new SaveGameDocument(repaired);
+                foreach (var unit in original.Game.Characters) {
+                    var other = reopened.Game.Characters.Single(candidate => candidate.UniqueId == unit.UniqueId);
+                    Assert.Equal(unit.Feats.Select(f => (f.Blueprint, f.Rank)), other.Feats.Select(f => (f.Blueprint, f.Rank)));
+                }
+                reopened.Save(repeated, null);
+                CompareArchives(repaired, repeated, expectChanges: false);
+
+                var companion = reopened.Game.Characters.Single(unit => unit.Name == "Saro");
+                var willpower = Stat(companion, "Willpower");
+                Assert.Equal(0, willpower.Value);
+                Assert.True(willpower.TrySetValue(5));
+                var skill = companion.Stats.Groupings.SelectMany(group => group)
+                    .First(stat => stat.Step == 10 && stat.Value == 0 && !stat.IsReadOnly);
+                Assert.True(skill.TrySetValue(10));
+                var granted = Path.Combine(directory.FullName, "willpower.zks");
+                reopened.Save(granted, null);
+                using var edited = new SaveGameDocument(granted);
+                var updated = edited.Game.Characters.Single(unit => unit.UniqueId == companion.UniqueId);
+                Assert.Equal(5, Stat(updated, "Willpower").Value);
+                Assert.Equal(10, Stat(updated, skill.Name).Value);
+                edited.Save(repeated, null);
+                CompareArchives(granted, repeated, expectChanges: false);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void BetaRemovalPreservesSharedBlueprintsAndEquippedItems()
+        {
+            var path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ITEMS_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            const string blazeweaver = "989ee4281234439ba35e86d6585c92d7";
+            const string ability = "8a2cb0225cb14f9b8dea377f463f5a75";
+            const string visor = "d4f08d66a1794acd8bdc4494bff7f265";
+            const string staff = "d1848092a2804eaaae701cafda66c0ec";
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                var target = Path.Combine(directory.FullName, "removed.zks");
+                using var document = new SaveGameDocument(path);
+                var aria = document.Game.MainCharacter;
+                var inventory = document.Game.SharedInventory;
+                var items = inventory.Sections.Single().Items;
+                var before = items.Count;
+
+                foreach (var slot in new[] { aria.Body.Armor, aria.Body.Shoulders, aria.Body.HandsEquipmentSets[0].Secondary, aria.Body.QuickSlots[0] }) {
+                    var equipped = inventory.FindEquipped(slot.ItemRef);
+                    Assert.NotNull(equipped);
+                    Assert.False(items.CanRemove(equipped));
+                    Assert.False(items.Remove(equipped));
+                }
+                var grenade = inventory.FindEquipped(aria.Body.QuickSlots[0].ItemRef);
+                Assert.True(aria.Body.QuickSlots[0].CanEditCharges);
+                Assert.True(grenade.TrySetCharges(3));
+                var protectedFeat = aria.Feats.First(feat => feat.CanEditRank);
+                Assert.False(aria.Feats.Remove(protectedFeat));
+                var feature = Assert.Single(aria.Feats, feat => feat.Blueprint == blazeweaver);
+                Assert.True(aria.Feats.CanRemove(feature));
+                Assert.True(aria.Feats.Remove(feature));
+                Assert.DoesNotContain(aria.Abilities, entry => entry.Blueprint == ability);
+                foreach (var id in new[] { "b87aa9b782ba45d4826ae22527b327db", "f3a7abd2a5d149a899466b8019cdb5e1", "04602b772a164f91b23b125ae16df71c" }) {
+                    Assert.True(aria.Feats.Remove(Assert.Single(aria.Feats, feat => feat.Blueprint == id)));
+                }
+                Assert.True(items.Remove(Assert.Single(items, item => item.Blueprint == visor)));
+                var replacement = items.AddByBlueprint(visor);
+                Assert.True(items.Remove(Assert.Single(items, item => item.Blueprint == staff)));
+                document.Save(target, null);
+
+                using (var reopened = new SaveGameDocument(target)) {
+                    var saved = reopened.Game.SharedInventory.Sections.Single().Items;
+                    Assert.Equal(before - 1, saved.Count);
+                    Assert.Equal(replacement.UniqueId, Assert.Single(saved, item => item.Blueprint == visor).UniqueId);
+                    Assert.DoesNotContain(saved, item => item.Blueprint == staff);
+                    Assert.DoesNotContain(saved, item => item.UniqueId == grenade.UniqueId);
+                    Assert.Equal(3, reopened.Game.SharedInventory.FindEquipped(grenade.UniqueId).Charges);
+                    Assert.DoesNotContain(reopened.Game.MainCharacter.Feats, feat => feat.Blueprint == blazeweaver);
+                    Assert.DoesNotContain(reopened.Game.MainCharacter.Abilities, entry => entry.Blueprint == ability);
+                    var saro = reopened.Game.Characters.Single(unit => unit.Name == "Saro");
+                    Assert.Contains(saro.Feats, feat => feat.Blueprint == blazeweaver);
+                    Assert.Contains(saro.Abilities, entry => entry.Blueprint == ability && entry.IsActive);
+                }
+
+                Assert.True(items.Remove(replacement));
+                var again = Path.Combine(directory.FullName, "removed-again.zks");
+                document.Save(again, null);
+                using var final = new SaveGameDocument(again);
+                Assert.Equal(before - 2, final.Game.SharedInventory.Sections.Single().Items.Count);
+                using var archive = ZipFile.OpenRead(again);
+                var party = ReadEntry(archive.GetEntry("party.owl"));
+                var checksums = Encoding.UTF8.GetString(ReadEntry(archive.GetEntry("checksums")));
+                Assert.Contains("party.owl: " + GameChecksumText(party) + "\n", checksums);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void BetaEquipmentMovesInstancesWithoutDuplicatingInventoryOrKeepingOldEffects()
+        {
+            var path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ITEMS_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                var target = Path.Combine(directory.FullName, "equipment.zks");
+                using var document = new SaveGameDocument(path);
+                var inventory = document.Game.SharedInventory;
+                var bag = inventory.Sections.Single();
+                var aria = document.Game.MainCharacter;
+                var body = aria.Body;
+                var robe = inventory.FindEquipped(body.Armor.ItemRef);
+                var cloak = inventory.FindEquipped(body.Shoulders.ItemRef);
+                var mace = inventory.FindEquipped(body.HandsEquipmentSets[0].Secondary.ItemRef);
+                var grenade = inventory.FindEquipped(body.QuickSlots[0].ItemRef);
+                var previousHead = inventory.FindEquipped(body.Head.ItemRef);
+                var visor = Assert.Single(bag.Items, item => item.Blueprint == "d4f08d66a1794acd8bdc4494bff7f265");
+                var originalCount = bag.Items.Count;
+                Assert.Equal(48, originalCount);
+                foreach (var equipped in new[] { robe, cloak, mace, grenade, previousHead }) {
+                    Assert.NotNull(equipped);
+                    Assert.DoesNotContain(equipped, bag.Items);
+                }
+                Assert.False(body.Head.Editor.TryEquip(robe));
+                Assert.False(body.Armor.Editor.TryEquip(visor));
+                Assert.True(body.Head.Editor.TryEquip(visor));
+                Assert.Contains(previousHead, bag.Items);
+                Assert.DoesNotContain(visor, bag.Items);
+                Assert.False(bag.Items.Remove(visor));
+                Assert.True(body.Armor.Editor.TryUnequip());
+                Assert.Contains(robe, bag.Items);
+                Assert.True(body.Shoulders.Editor.TryUnequip());
+                Assert.True(body.HandsEquipmentSets[0].Secondary.Editor.TryUnequip());
+                Assert.True(body.QuickSlots[0].Editor.TryUnequip());
+                Assert.True(body.QuickSlots[1].Editor.TryEquip(grenade));
+                Assert.False(body.QuickSlots[0].Editor.TryEquip(grenade));
+                Assert.True(grenade.TrySetCharges(3));
+                var spare = bag.Items.AddByBlueprint(visor.Blueprint);
+                Assert.True(bag.Items.Remove(bag.Items.AddByBlueprint(visor.Blueprint)));
+                Assert.NotEqual(spare.UniqueId, visor.UniqueId);
+                Assert.Equal(originalCount + 4, bag.Items.Count);
+                document.Save(target, null);
+
+                using (var reopened = new SaveGameDocument(target)) {
+                    var updated = reopened.Game.SharedInventory;
+                    var items = updated.Sections.Single().Items;
+                    var saved = reopened.Game.MainCharacter.Body;
+                    Assert.Equal(originalCount + 4, items.Count);
+                    Assert.Equal(visor.UniqueId, saved.Head.ItemRef);
+                    Assert.Equal(spare.UniqueId, Assert.Single(items, item => item.Blueprint == visor.Blueprint).UniqueId);
+                    Assert.Null(saved.Armor.ItemRef);
+                    Assert.Null(saved.Shoulders.ItemRef);
+                    Assert.Null(saved.HandsEquipmentSets[0].Secondary.ItemRef);
+                    Assert.Null(saved.QuickSlots[0].ItemRef);
+                    Assert.Equal(grenade.UniqueId, saved.QuickSlots[1].ItemRef);
+                    Assert.Equal(3, updated.FindEquipped(grenade.UniqueId).Charges);
+                    Assert.Contains(items, item => item.UniqueId == mace.UniqueId);
+                    Assert.DoesNotContain(reopened.Game.MainCharacter.Abilities, entry => entry.Blueprint == "638cd0973175462b9faaeb1242761d32");
+                    Assert.True(saved.Head.Editor.TryUnequip());
+                    Assert.Equal(2, updated.Sections.Single().Items.Count(item => item.Blueprint == visor.Blueprint));
+                }
+
+                Assert.True(body.Armor.Editor.TryEquip(robe));
+                Assert.True(body.Shoulders.Editor.TryEquip(cloak));
+                Assert.True(body.HandsEquipmentSets[0].Secondary.Editor.TryEquip(mace));
+                Assert.True(body.Head.Editor.TryEquip(previousHead));
+                Assert.True(body.QuickSlots[1].Editor.TryUnequip());
+                Assert.True(body.QuickSlots[0].Editor.TryEquip(grenade));
+                Assert.True(grenade.TrySetCharges(1));
+                Assert.True(bag.Items.Remove(spare));
+                var restored = Path.Combine(directory.FullName, "restored.zks");
+                document.Save(restored, null);
+                CompareArchives(path, restored, expectChanges: false);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void BetaTransfersEquipmentAndEquipsNewItemsAlongsideOtherEdits()
+        {
+            var path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ITEMS_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) return;
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                var game = document.Game;
+                var bag = game.SharedInventory.Sections.Single();
+                var aria = game.MainCharacter;
+                var epione = game.Characters.Single(unit => unit.Name == "Epione Spes");
+                var robe = game.SharedInventory.FindEquipped(aria.Body.Armor.ItemRef);
+                var epioneArmor = game.SharedInventory.FindEquipped(epione.Body.Armor.ItemRef);
+                Assert.True(aria.Body.Armor.Editor.TryUnequip());
+                Assert.Null(game.SharedInventory.FindEquipped(robe.UniqueId));
+                Assert.True(epione.Body.Armor.Editor.TryEquip(robe));
+                Assert.True(aria.Body.Armor.Editor.TryEquip(epioneArmor));
+                Assert.False(epione.Body.Armor.Editor.TryEquip(epioneArmor));
+
+                var newVisor = bag.Items.AddByBlueprint("d4f08d66a1794acd8bdc4494bff7f265");
+                Assert.True(aria.Body.Head.Editor.TryEquip(newVisor));
+                Assert.DoesNotContain(newVisor, bag.Items);
+                Assert.True(aria.Feats.Remove(aria.Feats.Single(feat => feat.Blueprint == "989ee4281234439ba35e86d6585c92d7")));
+                aria.CustomName = "Aria Van Holt";
+                var target = Path.Combine(directory.FullName, "transfer.zks");
+                document.Save(target, null);
+                using var reopened = new SaveGameDocument(target);
+                var updated = reopened.Game;
+                var items = updated.SharedInventory.Sections.Single().Items;
+                Assert.Equal(epioneArmor.UniqueId, updated.MainCharacter.Body.Armor.ItemRef);
+                Assert.Equal(robe.UniqueId, updated.Characters.Single(unit => unit.UniqueId == epione.UniqueId).Body.Armor.ItemRef);
+                Assert.Equal(newVisor.UniqueId, updated.MainCharacter.Body.Head.ItemRef);
+                Assert.DoesNotContain(items, item => item.UniqueId == robe.UniqueId || item.UniqueId == epioneArmor.UniqueId
+                    || item.UniqueId == newVisor.UniqueId);
+                Assert.Equal("Aria Van Holt", updated.MainCharacter.Name);
+                Assert.DoesNotContain(updated.MainCharacter.Abilities, entry => entry.Blueprint == "8a2cb0225cb14f9b8dea377f463f5a75");
             }
             finally {
                 directory.Delete(recursive: true);

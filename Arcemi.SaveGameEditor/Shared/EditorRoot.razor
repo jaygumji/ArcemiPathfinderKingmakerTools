@@ -2,9 +2,12 @@
 @inject EditorErrorReports Reports
 @inject IJSRuntime JS
 
+<span hidden data-editor-connected></span>
 <ErrorBoundary>
     <ChildContent>
-        <App />
+        @if (_connected) {
+            <App />
+        }
     </ChildContent>
     <ErrorContent Context="exception">
         <div hidden data-editor-fatal-report="@EditorErrorReports.Describe(exception)"></div>
@@ -12,13 +15,18 @@
 </ErrorBoundary>
 
 @code {
+    private bool _connected;
+
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) {
             return Task.CompletedTask;
         }
 
+        // Confirm the connection before game data loading can delay the first render.
+        _connected = true;
         Reports.Reported += OnReport;
+        StateHasChanged();
         return ShowReportsAsync();
     }
 

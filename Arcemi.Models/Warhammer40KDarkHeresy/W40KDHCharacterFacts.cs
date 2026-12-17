@@ -19,6 +19,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         }
 
         public string DisplayName { get; }
+        internal string FactId => _fact.FactId;
         public string Blueprint => _fact.FeatureBlueprint;
         public string Tooltip => Blueprint;
         public string Category => string.Empty;
