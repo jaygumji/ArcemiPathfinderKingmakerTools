@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
-    internal sealed class W40KDHReputation(OwlFieldRange scene, OwlFieldRange field, OwlFieldRange library, int typeCount, ushort? descriptionId)
+    internal sealed class W40KDHReputation(OwlFieldRange field, ushort? descriptionId)
     {
         internal const string DescriptionType = "Kingmaker.Gameplay.Features.Reputation.ReputationDescription";
         internal const string DictionaryType = "System.Collections.Generic.Dictionary`2[[Kingmaker.Gameplay.Features.Reputation.FactionType";
@@ -53,7 +53,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             foreach (var value in _values.Values) value.AcceptChanges();
         }
 
-        public byte[] Write(byte[] source)
+        public int StageEdits(byte[] source, W40KDHPlayerWriter schema)
         {
             // All offsets refer to the original player entry, even on a second save.
             var additions = new List<string>();
@@ -66,23 +66,11 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                     additions.Add(key);
                 }
             }
-            if (additions.Count == 0) return source;
-
-            var edits = new List<(int Start, int End, byte[] Value)>();
-            var types = new Dictionary<string, OwlWritableType> {
-                // OWL v3 reserves these IDs for its own metadata.
-                ["TypeInfo"] = new(15, new byte[] { 0, 1, 2 }),
-                ["FieldInfo"] = new(16, new byte[] { 0, 1 }),
-                ["SerializedTypeInfo"] = new(17, new byte[] { 0, 1 }),
-                ["Array"] = new(18, Array.Empty<byte>()),
-                [DescriptionType] = new(descriptionId ?? checked((ushort)typeCount), new byte[] { 0, 1 })
-            };
-            var objects = new W40KDHOwlObjectWriter(types, source);
-            if (descriptionId is null) {
-                if (typeCount >= 32766) throw new InvalidDataException("The OWL type library is full.");
-                Append(library, typeCount, 1, CreateDescriptionSchema(objects));
+            if (additions.Count == 0) {
+                return 0;
             }
-
+            schema.Register(DescriptionType, descriptionId, false, ("Respect", "System.Int32"), ("Fear", "System.Int32"));
+            var objects = schema.Objects;
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
             foreach (var key in additions) {
@@ -93,9 +81,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 writer.Write(key);
                 writer.Write(objects.Object(DescriptionType, W40KDHOwlObjectWriter.Int32(value.Respect), W40KDHOwlObjectWriter.Int32(value.Fear)));
             }
-            var growth = Append(field, _values.Values.Count(x => x.OriginalRespect.HasValue), additions.Count, stream.ToArray());
-            edits.Add((scene.LengthOffset, scene.PayloadOffset, W40KDHOwlWriter.Length(checked(scene.Length + growth))));
-            return W40KDHOwlWriter.ApplyEdits(source, edits);
+            return schema.Append(field, _values.Values.Count(x => x.OriginalRespect.HasValue), additions.Count, stream.ToArray());
 
             void Patch(W40KDHOwlScalar<int> original, int value)
             {
@@ -106,29 +92,6 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 }
                 BinaryPrimitives.WriteInt32LittleEndian(bytes, value);
             }
-
-            int Append(OwlFieldRange range, int count, int extra, byte[] data)
-            {
-                var payload = source.AsSpan(range.PayloadOffset, range.Length);
-                if (payload.Length < 11 || payload[0] != 2 || BinaryPrimitives.ReadInt32LittleEndian(payload[7..]) != count) {
-                    throw new InvalidDataException("Unexpected OWL collection header while adding faction reputation.");
-                }
-                BinaryPrimitives.WriteInt32LittleEndian(payload[7..], checked(count + extra));
-                var size = W40KDHOwlWriter.Length(checked(range.Length + data.Length));
-                edits.Add((range.LengthOffset, range.PayloadOffset, size));
-                edits.Add((range.End, range.End, data));
-                return data.Length + size.Length - range.PrefixLength;
-            }
-        }
-
-        private static byte[] CreateDescriptionSchema(W40KDHOwlObjectWriter writer)
-        {
-            // Empty dictionaries omit the description type until the first standing is added.
-            byte[] Field(string name) => writer.Object("FieldInfo", W40KDHOwlWriter.EncodeString(name),
-                W40KDHOwlWriter.EncodeString("System.Int32, mscorlib"));
-            var fields = writer.List("Array", Field("Respect"), Field("Fear"));
-            var info = writer.Object("TypeInfo", W40KDHOwlWriter.EncodeString("ReputationDescription"), fields, new byte[3]);
-            return writer.Object("SerializedTypeInfo", W40KDHOwlWriter.EncodeString(DescriptionType + ", Code"), info);
         }
     }
 }

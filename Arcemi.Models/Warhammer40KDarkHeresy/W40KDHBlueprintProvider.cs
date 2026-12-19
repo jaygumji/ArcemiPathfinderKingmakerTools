@@ -10,13 +10,54 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
     internal sealed class W40KDHBlueprintProvider : BlueprintProvider
     {
-        public W40KDHBlueprintProvider() : base(new Dictionary<string, BlueprintType>(), new Dictionary<BlueprintTypeId, BlueprintType>()) { }
+        private static readonly Dictionary<BlueprintTypeId, BlueprintType> StoryTypes = new() {
+            [BlueprintTypeId.UnlockableFlag] = new("Flag", W40KDHOwlTraversal.FlagBlueprint),
+            [BlueprintTypeId.Etude] = new("Etude", EtudeRelationships.EtudeType)
+        };
 
+        public W40KDHBlueprintProvider() : base(StoryTypes.Values.ToDictionary(t => t.FullName), StoryTypes) { }
+
+        public override BlueprintType GetType(string fullName)
+        {
+            // The installed catalog qualifies types with the assembly version.
+            if (fullName?.StartsWith(W40KDHOwlTraversal.FlagBlueprint, StringComparison.Ordinal) == true
+                || fullName?.StartsWith(EtudeRelationships.EtudeType, StringComparison.Ordinal) == true) {
+                return base.GetType(fullName.Split(',', 2)[0]);
+            }
+            return base.GetType(fullName);
+        }
+
+        internal W40KDHConversations Conversations { get; private set; } = new();
+        internal W40KDHDecisions Decisions { get; private set; } = new();
+        private readonly Dictionary<string, string> _markDescriptions = new();
+        internal string MarkDescription(string id) => _markDescriptions.GetValueOrDefault(id);
+        internal IReadOnlyList<W40KDHMarkReward> MarkRewards { get; private set; } = [];
+        internal int[] AlignmentThresholds { get; private set; }
+        internal W40KDHCompanionPresets Presets { get; private set; } = new();
+        internal W40KDHCreationCatalogue Creation { get; private set; } = new();
+        internal W40KDHCaseCatalogue Cases { get; private set; }
         internal IReadOnlyList<BlueprintMetadataEntry> AddableFeats { get; private set; } = Array.Empty<BlueprintMetadataEntry>();
+        internal HashSet<string> Portraits { get; private set; } = new();
+        internal DataOption[] BodyPresets { get; private set; } = [];
+        internal DataOption[] Voices { get; private set; } = [];
+        private readonly Dictionary<string, W40KDHItemRules> _itemRules = new(StringComparer.OrdinalIgnoreCase);
+        internal W40KDHItemRules ItemRules(string id) => id == null ? null : _itemRules.GetValueOrDefault(id);
         internal IReadOnlyList<BlueprintMetadataEntry> AddableItems { get; private set; } = Array.Empty<BlueprintMetadataEntry>();
 
         protected override Task OnBeforeSetupAsync(BlueprintProviderSetupArgs args)
         {
+            Presets = new();
+            Portraits = new();
+            BodyPresets = [];
+            Voices = [];
+            Creation = new();
+            Cases = null;
+            Conversations = new W40KDHConversations();
+            AlignmentThresholds = null;
+            MarkRewards = [];
+            _markDescriptions.Clear();
+            _itemRules.Clear();
+            Decisions = new W40KDHDecisions();
             SetEntries(Array.Empty<BlueprintMetadataEntry>());
             AddableFeats = AddableItems = Array.Empty<BlueprintMetadataEntry>();
             return Task.CompletedTask;
@@ -27,6 +68,21 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             var entries = Entries.OfType<BlueprintMetadataEntry>()
                 .Where(entry => !entry.IsLegacy && Guid.TryParseExact(entry.Guid, "N", out _))
                 .DistinctBy(entry => entry.Guid, StringComparer.OrdinalIgnoreCase).ToArray();
+            Portraits = entries.Where(entry => GetRuntimeType(entry) == W40KDHAppearance.PortraitType)
+                .Select(entry => entry.Guid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            BodyPresets = entries.Where(entry => GetRuntimeType(entry) == W40KDHAppearance.BodyType
+                    && entry.Name?.Split('_') is ["HM", "Default" or "Thin" or "Fat", "Short" or "Medium" or "Tall", "Body"])
+                .Select(entry => {
+                    var parts = entry.Name.Split('_');
+                    return new DataOption(entry.Guid, $"{parts[1]} · {parts[2]}");
+                }).ToArray();
+            Voices = entries.Where(entry => GetRuntimeType(entry) == W40KDHAppearance.VoiceType
+                    && entry.Name?.Split('_') is ["pc", { Length: > 0 }, "m" or "f", "asks"])
+                .Select(entry => {
+                    var parts = entry.Name.Split('_');
+                    var style = char.ToUpperInvariant(parts[1][0]) + parts[1][1..];
+                    return new DataOption(entry.Guid, $"{style} ({(parts[2] == "f" ? "Female" : "Male")})");
+                }).OrderBy(option => option.Name).ToArray();
             AddableFeats = entries.Where(entry => GetRuntimeType(entry) == W40KDHOwlFeatureWriter.FeatureBlueprintType).ToArray();
             AddableItems = entries.Where(entry => W40KDHOwlItemWriter.GetItemType(GetRuntimeType(entry)) is not null).ToArray();
 
@@ -49,10 +105,22 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                     if (offset >= 4L + 20L * count && offset < stream.Length) index.TryAdd(id, offset);
                 }
                 var offsets = index.Values.Distinct().Order().Select(offset => (long)offset).Append(stream.Length).ToArray();
-                var investigations = entries.Where(entry => GetRuntimeType(entry) is
+                var cases = new W40KDHCaseCatalogue(entries);
+                var decisions = new W40KDHDecisions();
+                var conversations = new W40KDHConversations();
+                var story = entries.Where(entry => GetRuntimeType(entry) is
                     "Kingmaker.Framework.DetectiveSystem.BlueprintCase" or "Kingmaker.Framework.DetectiveSystem.BlueprintCaseQuestion"
-                    or "Kingmaker.Framework.DetectiveSystem.BlueprintClue" or "Kingmaker.Framework.DetectiveSystem.BlueprintConclusion");
-                var candidates = AddableFeats.Concat(AddableItems).Concat(investigations)
+                    or "Kingmaker.Framework.DetectiveSystem.BlueprintClue" or "Kingmaker.Framework.DetectiveSystem.BlueprintConclusion"
+                    or "Kingmaker.Framework.DetectiveSystem.BlueprintClueStudy"
+                    or "Kingmaker.Framework.DetectiveSystem.BlueprintClueAddendum" or "Kingmaker.Framework.DetectiveSystem.BlueprintCaseAnswer"
+                    or "Kingmaker.Blueprints.Area.BlueprintArea"
+                    or W40KDHCreationCatalogue.OriginType or W40KDHCreationCatalogue.SelectionType or W40KDHCreationCatalogue.CareerType
+                    or "Kingmaker.Blueprints.Quests.BlueprintQuest" or "Kingmaker.Blueprints.Quests.BlueprintQuestObjective"
+                    or W40KDHAlignment.RootType
+                    or "Kingmaker.DialogSystem.Blueprints.BlueprintDialog"
+                    or "Kingmaker.DialogSystem.Blueprints.BlueprintAnswersList"
+                    or "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer" or "Kingmaker.DialogSystem.Blueprints.BlueprintCue");
+                var candidates = AddableFeats.Concat(AddableItems).Concat(story)
                     .Select(entry => (Entry: entry, Offset: index.GetValueOrDefault(Guid.ParseExact(entry.Guid, "N"))))
                     .Where(candidate => candidate.Offset != 0).OrderBy(candidate => candidate.Offset);
                 foreach (var (entry, offset) in candidates) {
@@ -62,13 +130,79 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                     var data = reader.ReadBytes((int)(end - offset)).AsSpan();
                     if (data.Length < 25 || !data.EndsWith(Encoding.ASCII.GetBytes(entry.Guid))) continue;
 
-                    var name = GetRuntimeType(entry) switch {
-                        "Kingmaker.Framework.DetectiveSystem.BlueprintConclusion" when data.Length > 60 => ReadLocalizedString(data[60..], localization),
-                        "Kingmaker.Framework.DetectiveSystem.BlueprintClue" when data.Length > 59 => ReadLocalizedString(data[59..], localization),
-                        _ => IsComponentless(data) ? ReadComponentlessName(data, localization) : null
-                    };
+                    var type = GetRuntimeType(entry);
+                    if (W40KDHOwlItemWriter.GetItemType(type) != null && W40KDHItemRules.Read(data, type, this) is { } rules) {
+                        _itemRules[entry.Guid] = rules;
+                    }
+                    if (type == W40KDHCreationCatalogue.CareerType) {
+                        Creation.ReadCareer(entry.Guid, data);
+                        continue;
+                    }
+                    if (type is W40KDHCreationCatalogue.OriginType or W40KDHCreationCatalogue.SelectionType or W40KDHOwlFeatureWriter.FeatureBlueprintType) {
+                        Creation.Read(entry.Guid, type, data);
+                        Creation.RegisterOrigin(entry);
+                        if (type != W40KDHOwlFeatureWriter.FeatureBlueprintType) {
+                            continue;
+                        }
+                    }
+                    if (type is "Kingmaker.Blueprints.Quests.BlueprintQuest" or "Kingmaker.Blueprints.Quests.BlueprintQuestObjective") {
+                        bool objective = type == "Kingmaker.Blueprints.Quests.BlueprintQuestObjective";
+                        SetName(entry, QuestTitle(data, localization, objective));
+                        continue;
+                    }
+                    if (type == W40KDHAlignment.RootType) {
+                        AlignmentThresholds = W40KDHAlignment.ReadThresholds(data, out var rewards);
+                        MarkRewards = rewards;
+                        continue;
+                    }
+                    if (type.StartsWith(W40KDHCaseCatalogue.Prefix, StringComparison.Ordinal)) {
+                        var text = LocalizedFields(data, localization, skipEmpty: type == W40KDHCaseCatalogue.Prefix + "BlueprintClue");
+                        SetName(entry, text.FirstOrDefault());
+                        cases.Read(entry.Guid, data, type is W40KDHCaseCatalogue.Prefix + "BlueprintCase"
+                            or W40KDHCaseCatalogue.Prefix + "BlueprintClue" ? text.ElementAtOrDefault(1) : null);
+                        continue;
+                    }
+                    if (type.StartsWith("Kingmaker.DialogSystem.Blueprints.", StringComparison.Ordinal)) {
+                        conversations.Read(entry.Guid, data, this);
+                    }
+                    if (type == "Kingmaker.DialogSystem.Blueprints.BlueprintDialog") {
+                        continue;
+                    }
+                    if (type == "Kingmaker.DialogSystem.Blueprints.BlueprintAnswersList") {
+                        decisions.ReadList(entry.Guid, data, this);
+                        continue;
+                    }
+                    if (type == "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer") {
+                        decisions.ReadAnswer(entry.Guid, data);
+                    }
+                    if (type is "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer" or "Kingmaker.DialogSystem.Blueprints.BlueprintCue"
+                        or "Kingmaker.Blueprints.Area.BlueprintArea") {
+                        string label = LocalizedFields(data, localization).FirstOrDefault();
+                        SetName(entry, label);
+                        cases.ReadSource(entry.Guid, label);
+                        continue;
+                    }
+                    if (type == W40KDHOwlFeatureWriter.FeatureBlueprintType) {
+                        Presets.Read(entry, data);
+                        if (entry.Name?.StartsWith("AlignmentMarks_", StringComparison.Ordinal) == true) {
+                            var text = LocalizedFields(data, localization, skipEmpty: true);
+                            SetName(entry, text.FirstOrDefault());
+                            if (text.Count == 2) {
+                                _markDescriptions[entry.Guid] = W40KDHMarkReward.Describe(text[1]);
+                            }
+                            continue;
+                        }
+                    }
+                    var name = IsComponentless(data) ? ReadComponentlessName(data, localization) : null;
+                    // Sanctic includes a separate name and description for its granted shield.
+                    if (entry.Name == "Sanctic_Base_Feature") {
+                        name = "Sanctic";
+                    }
                     SetName(entry, name ?? ReadLocalizedName(data[25..], localization));
                 }
+                Cases = cases;
+                Decisions = decisions;
+                Conversations = conversations;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) {
                 Logger.Current.Warning($"Could not read the Dark Heresy blueprint pack: {exception.Message}");
@@ -90,11 +224,58 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             return new JsonSerializer().Deserialize<Localization>(json) ?? new Localization();
         }
 
+        private static string QuestTitle(ReadOnlySpan<byte> data, Localization localization, bool objective)
+        {
+            if (objective) {
+                // Prerequisite references precede the objective title.
+                if (!IsComponentless(data) || data.Length < 35 || data[25] != 0) {
+                    return null;
+                }
+                int count = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(data[26..]);
+                if (count < 0 || count > (data.Length - 35) / 33) {
+                    return null;
+                }
+                for (int i = 0; i < count; i++) {
+                    if (data[30 + i * 33] != 32) {
+                        return null;
+                    }
+                }
+                return ReadLocalizedString(data[(34 + count * 33)..], localization);
+            }
+
+            // Quest components vary. The adjacent description and title keys
+            // follow the component list, in that order.
+            for (int i = 26; i + 74 <= data.Length; i++) {
+                if (data[i - 1] == 0 && data[i] == 36 && data[i + 37] == 36
+                    && ReadLocalizedString(data[i..], localization) != null) {
+                    return ReadLocalizedString(data[(i + 37)..], localization);
+                }
+            }
+            return null;
+        }
+
         private static string ReadComponentlessName(ReadOnlySpan<byte> data, Localization localization)
         {
             // The empty Comment is followed by the m_DisplayName localization key.
             return data.Length > 62 && data[25] == 0
                 ? ReadLocalizedString(data[26..], localization) : null;
+        }
+
+        private static List<string> LocalizedFields(ReadOnlySpan<byte> data, Localization localization, bool skipEmpty = false)
+        {
+            var fields = new List<string>();
+            for (int i = 25; i + 37 <= data.Length && fields.Count < 2; i++) {
+                if (data[i] == 36 && data[i + 9] == '-' && data[i + 14] == '-'
+                    && data[i + 19] == '-' && data[i + 24] == '-') {
+                    string text = ReadLocalizedString(data[i..], localization);
+                    text = text?.Replace("{n}", "").Replace("{/n}", "").Trim();
+                    if (!skipEmpty || text.HasValue()) {
+                        fields.Add(text);
+                    }
+                    i += 36;
+                }
+            }
+            return fields;
         }
 
         private static string ReadLocalizedName(ReadOnlySpan<byte> data, Localization localization)

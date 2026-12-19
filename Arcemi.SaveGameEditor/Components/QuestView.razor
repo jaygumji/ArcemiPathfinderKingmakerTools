@@ -1,31 +1,24 @@
-﻿@if (EnableSpoilerAlert || Quests.Any(quest => !quest.IsReadOnly)) {
+﻿@if (EnableSpoilerAlert || Quests.Any(CanEdit)) {
     <p class="alert alert-warning">
         @if (EnableSpoilerAlert) {
             <strong>Spoiler alert</strong><br />
         }
-        @if (Quests.Any(quest => !quest.IsReadOnly)) {
-            <span>Changing quest state can break progression.</span>
+        @if (Quests.Any(CanEdit)) {
+            <span>Changing quest state can break progression. @Quests.FirstOrDefault(CanEdit)?.EditWarning</span>
         }
     </p>
 }
 
 <AccordionContainer>
-    @foreach(var quest in Quests) {
-        <Accordion HeaderText="@quest.Name">
+    @foreach(var quest in Quests.Where(q => Focus == null || q.Blueprint == Focus || q.Objectives.Any(o => o.Blueprint == Focus))) {
+        <Accordion @key="quest" HeaderText="@quest.Name" StartAsExpanded="@(Focus != null)">
+        @if (OnEtudes.HasDelegate && quest.Blueprint != null) {
+            <button class="btn btn-sm btn-outline-secondary" @onclick="() => OnEtudes.InvokeAsync(quest.Blueprint)">Related etudes</button>
+        }
         <div class="row">
             <div class="col-md-3">
                 <label class="form-label">State</label>
-                @if (quest.IsReadOnly) {
-                    <input class="form-control" type="text" readonly value="@quest.State" />
-                }
-                else {
-                    <select class="form-select" @bind="quest.State">
-                        <option value="None">None</option>
-                        <option value="Started">Started</option>
-                        <option value="Completed">Completed</option>
-                        <option value="Failed">Failed</option>
-                    </select>
-                }
+                @StateEditor(quest)
             </div>
         </div>
         <div class="row">
@@ -43,20 +36,13 @@
             @foreach (var objective in quest.Objectives) {
             <div class="row">
                 <div class="col-md-6">
-                    <label class="form-label">@objective.Name</label>
+                    <label class="form-label @(Focus != null && Focus == objective.Blueprint ? "fw-bold" : "")">@objective.Name</label>
+                    @if (OnEtudes.HasDelegate && objective.Blueprint != null) {
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => OnEtudes.InvokeAsync(objective.Blueprint)">Etudes</button>
+                    }
                 </div>
                 <div class="col-md-3">
-                    @if (objective.IsReadOnly) {
-                        <input class="form-control" type="text" readonly value="@objective.State" />
-                    }
-                    else {
-                        <select class="form-select" @bind="objective.State">
-                            <option value="None">None</option>
-                            <option value="Started">Started</option>
-                            <option value="Completed">Completed</option>
-                            <option value="Failed">Failed</option>
-                        </select>
-                    }
+                    @StateEditor(objective)
                 </div>
             </div>
             }
@@ -66,6 +52,24 @@
 </AccordionContainer>
 
 @code {
+    private static bool CanEdit(IGameStateQuestEntry entry) =>
+        !entry.IsReadOnly || entry.Objectives.Any(o => !o.IsReadOnly);
+
+    private RenderFragment StateEditor(IGameStateQuestRecord record) => @<div>
+        @if (record.IsReadOnly) {
+            <input class="form-control" type="text" readonly value="@record.State" aria-label="@record.Name" />
+        }
+        else {
+            <select class="form-select" @bind="record.State" aria-label="@record.Name">
+                @foreach (var option in record.StateOptions) {
+                    <option value="@option.Id">@option.Name</option>
+                }
+            </select>
+        }
+    </div>;
+
+    [Parameter] public string Focus { get; set; }
+    [Parameter] public EventCallback<string> OnEtudes { get; set; }
     [Parameter]
     public bool EnableSpoilerAlert { get; set; }
 

@@ -1,0 +1,22 @@
+.relation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: .5rem;
+    gap: .75rem;
+    text-align: left;
+    color: inherit;
+    border: 0;
+    border-bottom: 1px solid var(--editor-line);
+    background: var(--editor-surface);
+}
+
+button.relation:hover, button.relation:focus-visible {
+    background: var(--editor-accent-soft);
+}
+
+.relation small {
+    flex-shrink: 0;
+    color: var(--editor-muted);
+}

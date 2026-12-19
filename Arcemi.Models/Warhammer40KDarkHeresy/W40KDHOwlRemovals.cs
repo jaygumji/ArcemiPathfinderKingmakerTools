@@ -18,6 +18,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         private sealed record BlueprintMove(OwlFieldRange Definition, OwlRecord Destination);
         private readonly Dictionary<string, Plan> _plans = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Plan> _equipment = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _extraAdvancements = new(StringComparer.Ordinal);
         private readonly HashSet<string> _detached = new(StringComparer.Ordinal);
         private readonly List<Plan> _pending = new();
         private readonly HashSet<string> _removed = new(StringComparer.Ordinal);
@@ -33,8 +34,24 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 else _removed.Remove(record.Id);
             }
         }
-        public bool CanRemove(string id) => id is not null && !_removed.Contains(id) && _plans.ContainsKey(id);
+        public bool CanRemove(string id) => id is not null && !_extraAdvancements.Contains(id) && !_removed.Contains(id) && _plans.ContainsKey(id);
         public bool Removed(string id) => id is not null && _removed.Contains(id);
+
+        internal bool CanTrim(string id) => id != null && _extraAdvancements.Contains(id) && _plans.ContainsKey(id);
+
+        internal void Trim(string id, bool remove)
+        {
+            if (remove == Removed(id)) {
+                return;
+            }
+            if (remove) {
+                Remove(id);
+            }
+            else {
+                _pending.Remove(_plans[id]);
+                _removed.Remove(id);
+            }
+        }
 
         public void Remove(string id)
         {
@@ -43,23 +60,27 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             foreach (var record in plan.Records) _removed.Add(record.Id);
         }
 
-        public W40KDHOwlRemovals(W40KDHPartyData party, byte[] bytes, bool writable)
+        public W40KDHOwlRemovals(W40KDHPartyData party, byte[] bytes, bool writable, Dictionary<uint, List<int>> references)
         {
             if (!writable || party.Scene is null || party.WritableFeatureTypes is null) return;
 
-            // Include opaque fields in the reference check. Ambiguous byte matches disable deletion.
-            var references = new Dictionary<uint, List<int>>();
-            for (var i = party.Scene.PayloadOffset; i <= bytes.Length - 5; i++) {
-                if (bytes[i] != 1) continue;
-                var id = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(i + 1));
-                if (!references.TryGetValue(id, out var offsets)) references.Add(id, offsets = new List<int>());
-                offsets.Add(i);
-            }
             var facts = party.Units.SelectMany(unit => unit.ProgressionSelections.Select(fact => fact.Record)
                 .Concat(unit.FactStatuses.Select(fact => fact.Record))).Where(record => record?.Blueprint is not null).ToArray();
             var anchors = new HashSet<string>();
             foreach (var unit in party.Units.Where(unit => unit.IsMainCharacter || unit.IsCompanion)) {
-                foreach (var fact in unit.ProgressionSelections.Where(fact => fact.IsStandalone)) {
+                // Keep the first record and any career-owned ranks. Only extra
+                // grants with the editor's path source can be removed from Stats.
+                var groups = unit.ProgressionSelections.Where(f => f.IsFeatureFact && f.ActiveFactRankOffset.HasValue
+                    && W40KDHAdvancementCatalog.Find(f.FeatureBlueprint)?.MaximumRank > 1)
+                    .GroupBy(f => f.FeatureBlueprint, StringComparer.OrdinalIgnoreCase);
+                foreach (var group in groups) {
+                    foreach (var fact in group.Skip(1).Where(f => f.SingleSource && f.PathRank == -1 && f.HasPreviewSource
+                        && f.ParentFactId == null && f.PathBlueprint == f.GrantBlueprint && f.FactId.HasValue())) {
+                        _extraAdvancements.Add(fact.FactId);
+                        TryPlan([fact.Record]);
+                    }
+                }
+                foreach (var fact in unit.ProgressionSelections.Where(fact => fact.IsStandalone && fact != unit.Preset?.Parent)) {
                     if (unit.ProgressionSelections.Any(other => other != fact && other.FeatureBlueprint == fact.FeatureBlueprint)) continue;
                     var children = unit.FactStatuses.Where(status => status.GrantedBy == fact.FactId).Select(status => status.Record);
                     TryPlan(children.Prepend(fact.Record).ToArray());
@@ -173,7 +194,11 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             }
             foreach (var unit in original.Units.Where(unit => unit.FactList is not null)) {
                 var other = reopened.Units.SingleOrDefault(candidate => candidate.EntityId == unit.EntityId);
-                if (other is null || !Preserved(unit.ProgressionSelections, other.ProgressionSelections, fact => fact.FactId, fact => fact.FeatureBlueprint)
+                // New facts append to the fact list, before the separately stored selections.
+                if (other is null || !Preserved(unit.ProgressionSelections.Where(f => f.IsFeatureFact),
+                        other.ProgressionSelections.Where(f => f.IsFeatureFact), fact => fact.FactId, fact => fact.FeatureBlueprint)
+                    || !unit.ProgressionSelections.Where(f => !f.IsFeatureFact).Select(f => f.FeatureBlueprint)
+                        .SequenceEqual(other.ProgressionSelections.Where(f => !f.IsFeatureFact).Select(f => f.FeatureBlueprint))
                     || !Preserved(unit.FactStatuses, other.FactStatuses, fact => fact.Record?.Id, fact => fact.Blueprint)) {
                     throw new InvalidDataException("OWL fact removal did not round-trip.");
                 }

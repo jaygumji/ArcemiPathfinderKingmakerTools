@@ -24,13 +24,6 @@ namespace Arcemi.Models.PathfinderWotr
             }
             if (!route.Endings.Any(Playing) || (route.Name == "Lann" && Playing("LannRomance_FinishedTrueEnding"))) {
                 CurrentChoices(content, route.Name);
-                var tips = new List<IGameData>();
-                foreach (var group in encounters.Where(e => e.Chapter > Chapter).GroupBy(e => e.Chapter)) {
-                    var advice = group.SelectMany(e => e.Choices.Where(c => c.Effect == Complete).Take(1)
-                        .Select(c => $"{e.Title} — {WotrRomanceAnswers.Entries[(e.Scene, c.Number)].Summary}"));
-                    tips.Add(Recommendation($"Act {group.Key} · Suggested replies", string.Join(" ", advice)));
-                }
-                AddTips(content, tips);
             }
         }
 

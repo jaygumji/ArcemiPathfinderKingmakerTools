@@ -41,7 +41,7 @@ namespace Arcemi.Models.PathfinderWotr
             bool Allowed(WotrStoryGuide guide) => condition(guide) && guide.Flag(id)?.Value == previous;
             WotrStoryGuide Refresh() => new(_player, _etudes);
             return Recommendation(title,
-                $"Change {name} from {previous?.ToString() ?? "absent"} to {target}. {detail} Test on a separate copy.",
+                $"Change {name} from {previous?.ToString() ?? "absent"} to {target}. {detail}",
                 GameDataMessageType.Warning, Action(label, () => {
                     var current = Refresh();
                     if (!Allowed(current)) {
@@ -133,8 +133,8 @@ namespace Arcemi.Models.PathfinderWotr
                             Redeemed ? Complete : Reached("ArueshalaeIsEvil") ? Failed : Pending)
                     ]));
                     if (open && !Redeemed) {
-                        content.Add(Message(Closed(story, 2) ? "Continue What Do You Dream Of? in Act 5."
-                            : "In Dreams in Ruin, ask what comes next. Discuss the nightmare, the table and the possibility of a real dream. Telling her to burn everything leads to corruption."));
+                        content.Add(Message(Closed(story, 2) ? "What Do You Dream Of? continues in Act 5."
+                            : "Dreams in Ruin includes replies about the nightmare, the table and the possibility of a real dream. Telling her to burn everything leads to corruption."));
                     }
                     break;
                 case "Camellia":
@@ -144,7 +144,7 @@ namespace Arcemi.Models.PathfinderWotr
                             "The confrontation accepts an active romance or a murder counter from 5 through 100.")
                     ]));
                     if (open) {
-                        content.Add(Message("Check again after Horgus. Killing him in the confrontation can add three points. The two identical replies at the brothel depend on which victim was chosen."));
+                        content.Add(Message("Killing Horgus in the confrontation can add three points. The two identical replies at the brothel depend on which victim was chosen."));
                     }
                     break;
                 case "Seelah":
@@ -152,7 +152,7 @@ namespace Arcemi.Models.PathfinderWotr
                     break;
                 case "Finnean":
                     if (open) {
-                        content.Add(Message("To keep Finnean with you, pass the Diplomacy check before reminding him he is a Pathfinder. Breaking the skull releases his soul and leaves a weapon."));
+                        content.Add(Message("Finnean stays if a successful Diplomacy check precedes the reminder that he is a Pathfinder. Breaking the skull releases his soul and leaves a weapon."));
                     }
                     break;
                 case "Nenio":
@@ -161,12 +161,12 @@ namespace Arcemi.Models.PathfinderWotr
                         Check("Nenio returned after the confrontation", Seen("c214b2d290676f344a9227a2711393a6"))
                     ]));
                     if (open) {
-                        content.Add(Message("Ask Nenio to leave with you first. You can also appeal to her work with Diplomacy or discuss her nature with Knowledge (Arcana)."));
+                        content.Add(Message("The request for Nenio to leave precedes replies about her work (Diplomacy) or her nature (Knowledge Arcana)."));
                     }
                     break;
                 case "Ulbrig":
                     if (open) {
-                        content.Add(Message("For a compromise in Gundrun, ask Ulbrig for his suggestion before recommending it to Kerenai. Supporting Sigvorn or Ysenna leads to a different resolution."));
+                        content.Add(Message("The Gundrun compromise requires asking Ulbrig for his suggestion and recommending it to Kerenai. Supporting Sigvorn or Ysenna leads to a different resolution."));
                     }
                     break;
                 case "Woljif":
@@ -250,7 +250,7 @@ namespace Arcemi.Models.PathfinderWotr
                 Check("Member of the guild", Playing("GreyborInTheGuild"))
             ]));
             if (open) {
-                content.Add(Message("Act 5 checks for 1–18 loyalty points when it starts. To suggest a family reunion later, ask about his family first, then his daughter when discussing his future."));
+                content.Add(Message("Act 5 checks for 1–18 loyalty points when it starts. The family reunion reply depends on earlier questions about his family and then his daughter."));
                 OfferScore(content, story, Loyalty, "GrimborCounter", 1, "Raise loyalty to 1",
                     g => g._player.Chapter == 4 && g.Score(Loyalty) is >= -16 and <= 0 && g.Absent("GreyborLoyal") && g.Absent("GreyborTraitor"));
             }

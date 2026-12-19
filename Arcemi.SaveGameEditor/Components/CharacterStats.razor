@@ -49,6 +49,8 @@
     {
         _statError = stat.TrySetValue(value)
             ? null
-            : $"{stat.Name} requires increments of {stat.Step} between {stat.Minimum} and {stat.Maximum}.";
+            : stat.Maximum.HasValue
+                ? $"{stat.Name} requires increments of {stat.Step} between {stat.Minimum} and {stat.Maximum}."
+                : $"{stat.Name} requires increments of {stat.Step} starting at {stat.Minimum}.";
     }
 }

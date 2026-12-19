@@ -1,6 +1,8 @@
 ﻿<div class="accordion-item">
     <div class="accordion-header @(IsExpanded ? "" : "collapsed") w-100" @onclick:stopPropagation="true" @onclick="() => ToggleExpansion()">
-        <h4>@HeaderText</h4>
+        <h4>
+            <button type="button" class="accordion-toggle" aria-expanded="@(IsExpanded ? "true" : "false")">@HeaderText</button>
+        </h4>
         <div class="accordion-toolbar">
             @if (IsRemoveEnabled && OnRemove is object) {
                 <button class="btn btn-sm btn-danger" @onclick:stopPropagation="true" @onclick="() => OnRemoveClicked()">
@@ -11,7 +13,7 @@
     </div>
     <div class="accordion-collapse collapse @(IsExpanded ? "show" : "")">
         <div class="accordion-body">
-            @if (Layout == AccordionLayout.Single) {
+            @if (_showContent && Layout == AccordionLayout.Single) {
                 <div class="row">
                     <div class="col-md-12">
                         <div class="card">
@@ -22,7 +24,7 @@
                     </div>
                 </div>
             }
-            else {
+            else if (_showContent) {
                 @ChildContent
             }
         </div>
@@ -48,16 +50,22 @@
     [Parameter]
     public AccordionLayout Layout { get; set; } = AccordionLayout.Single;
 
+    [Parameter]
+    public bool DeferContent { get; set; }
+
+    private bool _showContent;
     public bool IsExpanded { get; set; }
 
     public void ToggleExpansion()
     {
         IsExpanded = !IsExpanded;
+        _showContent = true;
     }
 
     protected override void OnInitialized()
     {
         IsExpanded = StartAsExpanded;
+        _showContent = IsExpanded || !DeferContent;
     }
 
     private void OnRemoveClicked()

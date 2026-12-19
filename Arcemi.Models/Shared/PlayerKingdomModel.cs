@@ -44,6 +44,7 @@ namespace Arcemi.Models
 
         public PlayerKingdomStatsModel Stats => A.Object(factory: a => new PlayerKingdomStatsModel(a));
 
+        public IReadOnlyList<PlayerKingdomTaskModel> ActiveTasks => A.List<PlayerKingdomTaskModel>();
         public IReadOnlyList<PlayerKingdomEventModel> ActiveEvents => A.List<PlayerKingdomEventModel>();
         public IReadOnlyList<PlayerKingdomEventHistoryModel> EventHistory => A.List<PlayerKingdomEventHistoryModel>();
         public IReadOnlyList<PlayerKingdomEventHistoryModel> FinishedEvents => A.List<PlayerKingdomEventHistoryModel>();

@@ -10,6 +10,7 @@ namespace Arcemi.Models
 
     public interface IGameDataValue : IGameData
     {
+        bool RefreshOnChange => false;
         string Label { get; }
         bool IsReadOnly { get; }
         GameDataSize Size { get; }
@@ -128,14 +129,15 @@ namespace Arcemi.Models
 
             public bool Value { get => getter(Instance); set => setter?.Invoke(Instance, value); }
 
+            public bool RefreshOnChange { get; init; }
             public string Label { get; }
             public GameDataSize Size { get; }
             public T Instance { get; }
             public bool IsReadOnly { get; }
         }
-        public static IGameDataBoolean Boolean<T>(string label, T instance, Func<T, bool> getter, Action<T, bool> setter = null, GameDataSize size = GameDataSize.Small)
+        public static IGameDataBoolean Boolean<T>(string label, T instance, Func<T, bool> getter, Action<T, bool> setter = null, GameDataSize size = GameDataSize.Small, bool refreshOnChange = false)
         {
-            return new GameDataBoolean<T>(label, instance, getter, setter, size);
+            return new GameDataBoolean<T>(label, instance, getter, setter, size) { RefreshOnChange = refreshOnChange };
         }
 
         private class GameDataTime : IGameDataTime
@@ -203,6 +205,7 @@ namespace Arcemi.Models
 
             public string Value { get => getter(Instance); set => setter?.Invoke(Instance, value); }
 
+            public bool RefreshOnChange { get; init; }
             public string Label { get; }
             public T Instance { get; }
             public GameDataSize Size { get; }
@@ -213,13 +216,13 @@ namespace Arcemi.Models
         {
             return new GameDataOptions<T>(label, instance, getter, setter, size, DataOption.Get(options, getter(instance), out _));
         }
-        public static IGameDataOptions Options<T>(string label, IReadOnlyList<DataOption> options, T instance, Func<T, string> getter, Action<T, string> setter = null, GameDataSize size = GameDataSize.Large)
+        public static IGameDataOptions Options<T>(string label, IReadOnlyList<DataOption> options, T instance, Func<T, string> getter, Action<T, string> setter = null, GameDataSize size = GameDataSize.Large, bool refreshOnChange = false)
         {
-            return new GameDataOptions<T>(label, instance, getter, setter, size, options);
+            return new GameDataOptions<T>(label, instance, getter, setter, size, options) { RefreshOnChange = refreshOnChange };
         }
-        public static IGameDataOptions Options<T>(string label, IEnumerable<string> options, T instance, Func<T, string> getter, Action<T, string> setter = null, GameDataSize size = GameDataSize.Large)
+        public static IGameDataOptions Options<T>(string label, IEnumerable<string> options, T instance, Func<T, string> getter, Action<T, string> setter = null, GameDataSize size = GameDataSize.Large, bool refreshOnChange = false)
         {
-            return new GameDataOptions<T>(label, instance, getter, setter, size, options.Select(o => new DataOption(o)).ToArray());
+            return new GameDataOptions<T>(label, instance, getter, setter, size, options.Select(o => new DataOption(o)).ToArray()) { RefreshOnChange = refreshOnChange };
         }
 
         private class GameDataObject : IGameDataObject
@@ -312,6 +315,7 @@ namespace Arcemi.Models
 
             public int Value { get => Instance is null ? default : getter(Instance); set => setter?.Invoke(Instance, value); }
 
+            public bool RefreshOnChange { get; init; }
             public string Label { get; }
             public T Instance { get; }
             public bool IsReadOnly { get; }
@@ -320,10 +324,10 @@ namespace Arcemi.Models
             public int Modifiers { get; }
             public GameDataSize Size { get; }
         }
-        public static IGameDataInteger Integer<T>(string label, T instance, Func<T, int> getter, Action<T, int> setter = null, int minValue = 1, int maxValue = int.MaxValue, int modifiers = 0, GameDataSize size = GameDataSize.Medium)
+        public static IGameDataInteger Integer<T>(string label, T instance, Func<T, int> getter, Action<T, int> setter = null, int minValue = 1, int maxValue = int.MaxValue, int modifiers = 0, GameDataSize size = GameDataSize.Medium, bool refreshOnChange = false)
             where T : class
         {
-            return new GameDataInteger<T>(label, instance, getter, setter, minValue, maxValue, modifiers, size);
+            return new GameDataInteger<T>(label, instance, getter, setter, minValue, maxValue, modifiers, size) { RefreshOnChange = refreshOnChange };
         }
 
         private class GameDataDouble<T> : IGameDataDouble

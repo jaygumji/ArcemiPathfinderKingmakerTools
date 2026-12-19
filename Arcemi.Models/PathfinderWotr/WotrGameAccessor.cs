@@ -24,7 +24,7 @@ namespace Arcemi.Models.PathfinderWotr
             MainCharacter = Characters.FirstOrDefault(c => c.UniqueId.Eq(MainCharacterId));
             SharedInventory = new WotrGameInventoryModel(MainCharacter.Ref.Descriptor.Inventory, "Party");
             PathfinderInventoryPatch.RemoveNaturalUnequippedWeapons(SharedInventory);
-            Management = new WotrGameManagementModel(file.Player);
+            Management = new WotrGameManagementModel(file.Player, MainCharacter.Ref.Descriptor.Inventory);
             State = new WotrGameStateModel(file.Player, file.Header, () => MainCharacter.Ref.Descriptor.Progression.Classes);
         }
 

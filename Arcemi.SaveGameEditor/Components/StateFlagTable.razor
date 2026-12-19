@@ -1,0 +1,81 @@
+@inject IEditFileSession Session
+
+@if (Data.FlagEditor is { } editor) {
+    <div class="d-flex flex-wrap gap-2 mb-2">
+        <button class="btn btn-outline-primary" aria-pressed="@(!_locked ? "true" : "false")"
+                @onclick="() => Show(false)">In save (@Data.Rows.Count)</button>
+        <button class="btn btn-outline-primary" aria-pressed="@(_locked ? "true" : "false")"
+                @onclick="() => Show(true)">Not in save (@editor.Locked.Rows.Count)</button>
+    </div>
+}
+@if (_notice != null) {
+    <p role="status">@_notice</p>
+}
+@if (Session.CanEdit && Data.FlagEditor is { } writable) {
+    <GameDataTableView @key="_locked" Data="Current" InitialSearch="@_search" OnRelated="Related">
+        <RowActions Context="row">
+            @{ string id = Data.FlagId(row); }
+            @if (_confirm == id) {
+                <span>Remove value @row[1]?</span>
+                <button class="btn btn-sm btn-danger" @onclick="() => Change(row, false)">Confirm removal</button>
+                <button class="btn btn-sm btn-secondary" @onclick="() => _confirm = null">Cancel</button>
+            }
+            else {
+                @if (writable.CanChange(id)) {
+                    @if (_locked) {
+                        <button class="btn btn-sm btn-outline-primary" @onclick="() => Change(row, true)">Add flag</button>
+                    }
+                    else {
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => _confirm = id">Remove</button>
+                    }
+                }
+                else {
+                    <small>Shared, duplicate or unknown flag</small>
+                }
+            }
+        </RowActions>
+    </GameDataTableView>
+}
+else {
+    <GameDataTableView @key="_locked" Data="Current" InitialSearch="@_search" OnRelated="Related" ReadOnly="@(!Session.CanEdit)" />
+}
+
+@code {
+    [Parameter, EditorRequired] public GameDataTable Data { get; set; }
+    [Parameter] public string InitialSearch { get; set; }
+    [Parameter] public EventCallback<string> OnEtudes { get; set; }
+
+    private bool _locked;
+    private string _confirm, _search, _notice;
+    private GameDataTable Current => _locked ? Data.FlagEditor.Locked : Data;
+    private EventCallback<string[]> Related => OnEtudes.HasDelegate
+        ? EventCallback.Factory.Create<string[]>(this, row => OnEtudes.InvokeAsync(Data.FlagId(row))) : default;
+
+    protected override void OnInitialized()
+    {
+        _search = InitialSearch;
+        _locked = InitialSearch != null && Data.FlagEditor?.Locked.Rows.Any(row => string.Equals(Data.FlagId(row), InitialSearch, StringComparison.OrdinalIgnoreCase)) == true;
+    }
+
+    private void Show(bool locked)
+    {
+        _search = _confirm = _notice = null;
+        _locked = locked;
+    }
+
+    private void Change(string[] row, bool unlock)
+    {
+        if (!Session.CanEdit || Data.FlagEditor is not { } editor || !Current.Rows.Contains(row)) {
+            return;
+        }
+        string id = Data.FlagId(row);
+        if (!editor.CanChange(id) || unlock != _locked || (!unlock && _confirm != id)) {
+            return;
+        }
+        editor.SetUnlocked(id, unlock);
+        _confirm = null;
+        _locked = editor.Locked.Rows.Contains(row);
+        _search = id;
+        _notice = _locked ? $"{row[0]} is absent from the save." : $"{row[0]} is in the save.";
+    }
+}

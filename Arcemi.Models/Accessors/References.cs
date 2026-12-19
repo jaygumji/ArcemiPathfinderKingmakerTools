@@ -239,12 +239,17 @@ namespace Arcemi.Models
             }
         }
 
-        private void RemoveReferenceTree(JToken token, JToken removedTree)
+        // A removed fact may own objects referenced by other facts. Journal the moves so
+        // undo restores the same tokens, IDs and accessor instances in reverse order.
+        internal void RemoveReferenceTree(JToken token, JToken removedTree, Stack<Action> undo = null)
         {
             if (token is JObject obj) {
                 var refId = (string)obj["$ref"];
                 if (refId.HasValue()) {
-                    if (_refLookup.Remove(obj, out var target)) target.RemoveReference(obj);
+                    if (_refLookup.Remove(obj, out var target)) {
+                        target.RemoveReference(obj);
+                        undo?.Push(() => ReferTo(obj.Parent is JProperty p ? p.Parent : obj.Parent, obj, refId));
+                    }
                     return;
                 }
 
@@ -260,37 +265,45 @@ namespace Arcemi.Models
                         reference.RemoveReference(newOwner.Reference);
                         // Keep the same JObject for existing model accessors. Assigning it while
                         // it still has a parent would cause Json.NET to clone it.
-                        if (obj.Parent is not null) obj.Replace(JValue.CreateNull());
+                        var placeholder = JValue.CreateNull();
+                        if (obj.Parent is not null) {
+                            obj.Replace(placeholder);
+                        }
                         newOwner.Reference.Replace(obj);
-                        RestoreDefinitionOrder(obj);
+                        undo?.Push(() => {
+                            obj.Replace(newOwner.Reference);
+                            placeholder.Replace(obj);
+                            ReferTo(newOwner.Parent, newOwner.Reference, id);
+                        });
+                        RestoreDefinitionOrder(obj, undo);
                         return;
                     }
                 }
 
                 foreach (var property in obj.Properties()) {
-                    RemoveReferenceTree(property.Value, removedTree);
+                    RemoveReferenceTree(property.Value, removedTree, undo);
                 }
             }
             else if (token is JArray arr) {
                 for (var i = 0; i < arr.Count; i++) {
-                    RemoveReferenceTree(arr[i], removedTree);
+                    RemoveReferenceTree(arr[i], removedTree, undo);
                 }
             }
         }
 
-        private void RestoreDefinitionOrder(JObject moved)
+        private void RestoreDefinitionOrder(JObject moved, Stack<Action> undo)
         {
             foreach (var obj in moved.DescendantsAndSelf().OfType<JObject>().ToArray()) {
                 if ((string)obj["$id"] is { } id) {
-                    MoveDefinitionBeforeReferences(_lookup[id]);
+                    MoveDefinitionBeforeReferences(_lookup[id], undo);
                 }
                 else if ((string)obj["$ref"] is { } refId && _lookup.TryGetValue(refId, out var definition)) {
-                    MoveDefinitionBeforeReferences(definition);
+                    MoveDefinitionBeforeReferences(definition, undo);
                 }
             }
         }
 
-        private void MoveDefinitionBeforeReferences(JObjectReference definition)
+        private void MoveDefinitionBeforeReferences(JObjectReference definition, Stack<Action> undo)
         {
             var obj = definition.Obj;
             var first = definition.ReferencedBy
@@ -303,9 +316,17 @@ namespace Arcemi.Models
 
             _refLookup.Remove(first);
             definition.RemoveReference(first);
-            obj.Replace(_refs.CreateReference(obj.Parent, obj));
+            var replacement = _refs.CreateReference(obj.Parent, obj);
+            obj.Replace(replacement);
             first.Replace(obj);
-            RestoreDefinitionOrder(obj);
+            undo?.Push(() => {
+                _refLookup.Remove(replacement);
+                definition.RemoveReference(replacement);
+                obj.Replace(first);
+                replacement.Replace(obj);
+                ReferTo(first.Parent is JProperty p ? p.Parent : first.Parent, first, (string)first["$ref"]);
+            });
+            RestoreDefinitionOrder(obj, undo);
         }
 
         ListD2Accessor<T> IReferences.GetOrCreateListD2<T>(JObject parent, string name, Func<ModelDataAccessor, T> factory, bool createIfNotDefined)

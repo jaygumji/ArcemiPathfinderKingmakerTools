@@ -1,0 +1,77 @@
+@{
+    var rows = string.IsNullOrWhiteSpace(_term) ? Data.Rows : Data.Search(_term).ToArray();
+    var start = Math.Min(_start, Math.Max(0, (rows.Count - 1) / PageSize * PageSize));
+}
+<div class="col-12">
+    @if (!string.IsNullOrEmpty(Data.Description)) {
+        <p>@Data.Description</p>
+    }
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+        <input type="search" class="form-control flex-grow-1 w-auto" aria-label="Search table"
+               placeholder="Search any column" @bind="_term" @bind:event="oninput" @bind:after="Reset" />
+        <span role="status">@(rows.Count == 0 ? 0 : start + 1)–@Math.Min(start + PageSize, rows.Count) of @rows.Count</span>
+        <button type="button" class="btn btn-sm btn-secondary" disabled="@(start == 0)"
+                @onclick="() => _start = start - PageSize">Previous</button>
+        <button type="button" class="btn btn-sm btn-secondary" disabled="@(start + PageSize >= rows.Count)"
+                @onclick="() => _start = start + PageSize">Next</button>
+    </div>
+    @if (rows.Count == 0) {
+        <p>@(Data.Rows.Count == 0 ? "No entries recorded." : "No matches.")</p>
+    }
+    else {
+        <div class="table-responsive">
+            <table class="table table-striped data-table">
+                <thead><tr>
+                    @for (int column = 0; column < Data.Columns.Count; column++) {
+                        <th scope="col" class="@ColumnClass(column)">@Data.Columns[column]</th>
+                    }
+                    @if (RowActions != null) {
+                        <th scope="col" class="compact">Actions</th>
+                    }
+                    @if (OnRelated.HasDelegate) {
+                        <th scope="col" class="compact">Related</th>
+                    }
+                </tr></thead>
+                <tbody>
+                    @foreach (var row in rows.Skip(start).Take(PageSize)) {
+                        <tr @key="row">
+                            @for (int column = 0; column < row.Length; column++) {
+                                <td class="@ColumnClass(column)">
+                                    @if (Data.IntegerCell?.Invoke(row, column) is { } number) {
+                                        <input type="number" class="form-control" style="min-width: 9rem" aria-label="@number.Label"
+                                               min="@number.MinValue" max="@number.MaxValue" readonly="@(ReadOnly || number.IsReadOnly)" @bind="number.Value" />
+                                    }
+                                    else {
+                                        @row[column]
+                                    }
+                                </td>
+                            }
+                            @if (RowActions != null) {
+                                <td class="row-actions">@RowActions(row)</td>
+                            }
+                            @if (OnRelated.HasDelegate) {
+                                <td class="compact"><button class="btn btn-sm btn-outline-secondary" @onclick="() => OnRelated.InvokeAsync(row)">Etudes</button></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public RenderFragment<string[]> RowActions { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public EventCallback<string[]> OnRelated { get; set; }
+    [Parameter] public string InitialSearch { get; set; }
+    protected override void OnInitialized() => _term = InitialSearch ?? "";
+    [Parameter] public GameDataTable Data { get; set; }
+    private const int PageSize = 30;
+    private int _start;
+    private string _term = "";
+
+    private string ColumnClass(int column) => Data.CompactColumns.Contains(column) ? "compact" : null;
+
+    private void Reset() => _start = 0;
+}

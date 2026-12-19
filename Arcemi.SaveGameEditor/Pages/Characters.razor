@@ -46,11 +46,11 @@ else {
                         <Title>Select new portrait</Title>
                         <Body>
                             <TabControl StartIndex="0">
-                                @foreach (var catKV in AvailablePortraits){
+                                @foreach (var catKV in AvailablePortraits.Where(group => group.Value.Any(Unit.Portrait.CanSelect))) {
                                     <Tab Name="@catKV.Key.Name">
                                         <Content>
                                             <ul class="portraits portraits-selection">
-                                                @foreach (var portrait in catKV.Value) {
+                                                @foreach (var portrait in catKV.Value.Where(Unit.Portrait.CanSelect)) {
                                                 <li @onclick="() => SelectPortrait(portrait)" title="@(portrait.Name ?? Resources.Blueprints.GetNameOrBlueprint(portrait.Key))">
                                                     <img src="@LocalImageUrl.ToApiUrl(portrait.Uri)" alt="@(portrait.Name ?? Resources.Blueprints.GetNameOrBlueprint(portrait.Key))" />
                                                 </li>
@@ -82,8 +82,7 @@ else {
                 <Modal @ref="modalConfirmDelete">
                     <Title>Confirm Delete</Title>
                     <Body>
-                        <p>This is a destructive action. It can also potentially corrupt your save file,
-                            so make sure you have a backup to load.</p>
+                        <p>Deleting a character can corrupt the save.</p>
                     </Body>
                     <Footer>
                         <button type="button" class="btn btn-danger" @onclick="DeleteCharacter">
@@ -133,7 +132,7 @@ else {
                 foreach (var sect in Unit.Sections) {
                     <Tab Name="@sect.Name">
                         <Content>
-                            <GameData Data="sect" ShowHeader="false"></GameData>
+                            <GameData Data="sect" ShowHeader="false" ActionInvoked="StateHasChanged" />
                         </Content>
                     </Tab>
                 }

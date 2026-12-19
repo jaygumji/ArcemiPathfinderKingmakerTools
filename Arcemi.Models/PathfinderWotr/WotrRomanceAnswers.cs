@@ -194,7 +194,8 @@ namespace Arcemi.Models.PathfinderWotr
                 return result;
             }
             try {
-                var wanted = Entries.Values.Select(answer => answer.TextKey).Concat(WotrStoryGuide.DialogueKeys).ToHashSet();
+                var wanted = Entries.Values.Select(answer => answer.TextKey).Concat(WotrStoryGuide.DialogueKeys)
+                    .Concat(WotrCrusadeRelics.TextKeys).ToHashSet();
                 using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, FileOptions.SequentialScan);
                 using var stream = new StreamReader(file);
                 using var reader = new JsonTextReader(stream) { DateParseHandling = DateParseHandling.None };

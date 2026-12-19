@@ -197,6 +197,28 @@ namespace Arcemi.Models
             return true;
         }
 
+        internal Action RemoveWithUndo(T item)
+        {
+            int index = _items.IndexOf(item);
+            if (index < 0 || _refs is not References references) {
+                throw new InvalidOperationException("The selected record cannot be removed.");
+            }
+            var undo = new Stack<Action>();
+            references.RemoveReferenceTree(_array[index], _array[index], undo);
+            var token = _array[index];
+            _array.RemoveAt(index);
+            _items.RemoveAt(index);
+            CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, item));
+            return () => {
+                _array.Insert(index, token);
+                _items.Insert(index, item);
+                while (undo.TryPop(out var restore)) {
+                    restore();
+                }
+                CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, item));
+            };
+        }
+
         public void RemoveAt(int index)
         {
             var item = _items[index];

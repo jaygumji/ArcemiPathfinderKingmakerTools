@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Arcemi.Models
 {
@@ -112,6 +113,7 @@ namespace Arcemi.Models
     {
         IGameStateQuestBook QuestBook { get; }
         IGameStateEtudes Etudes => null;
+        EtudeIndex EtudeIndex => Etudes as EtudeIndex;
         IReadOnlyList<IGameDataObject> Sections { get; }
     }
 
@@ -119,9 +121,12 @@ namespace Arcemi.Models
     {
         IEnumerable<KeyValuePairModel<string>> Entries { get; }
         IEnumerable<EtudeFactItemModel> Facts { get; }
-        KeyValuePairModel<string> AddEntry(string blueprint);
-        EtudeFactItemModel AddFact(string blueprint, EtudeFactItemModel source = null);
-        void Remove(KeyValuePairModel<string> entry, EtudeFactItemModel fact);
+        ILookup<string, KeyValuePairModel<string>> EntriesById { get; }
+        ILookup<string, EtudeFactItemModel> FactsById { get; }
+        KeyValuePairModel<string> AddEntry(string blueprint, bool fromGuide = false);
+        EtudeFactItemModel AddFact(string blueprint, EtudeFactItemModel source = null, bool fromGuide = false);
+        void Remove(KeyValuePairModel<string> entry, EtudeFactItemModel fact, bool fromGuide = false);
+        void SetFact(string id, string property, bool value, bool fromGuide = false);
     }
 
     public interface IGameStateQuestBook
@@ -129,22 +134,25 @@ namespace Arcemi.Models
         IReadOnlyList<IGameStateQuestEntry> Entries { get; }
     }
 
-    public interface IGameStateQuestEntry
+    public interface IGameStateQuestRecord
     {
+        string Blueprint => null;
         string Name { get; }
         string State { get; set; }
+        string OriginalState => null;
         bool IsReadOnly => false;
-        bool IsCompleted { get; }
         IReadOnlyList<DataOption> StateOptions { get; }
+    }
+
+    public interface IGameStateQuestEntry : IGameStateQuestRecord
+    {
+        bool IsCompleted { get; }
+        string EditWarning => null;
         IReadOnlyList<IGameStateQuestObjectiveEntry> Objectives { get; }
     }
 
-    public interface IGameStateQuestObjectiveEntry
+    public interface IGameStateQuestObjectiveEntry : IGameStateQuestRecord
     {
-        string Name { get; }
-        string State { get; set; }
-        bool IsReadOnly => false;
-        IReadOnlyList<DataOption> StateOptions { get; }
     }
 
     public class NotSetGameAccessor : IGameAccessor
@@ -443,6 +451,8 @@ namespace Arcemi.Models
         bool IsActive { get; set; }
         bool IsReadOnly => false;
         TimeParts Duration { get; }
+        string DurationText => null;
+        string Details => null;
     }
 
     public interface IGameUnitAbilityEntry
@@ -522,6 +532,7 @@ namespace Arcemi.Models
         int CurrentLevel { get; set; }
         bool IsLevelReadOnly { get; }
         bool IsSelectionsRepairable { get; }
+        string StartingChoiceWarning => null;
 
         IGameModelCollection<IGameUnitSelectionProgressionEntry> Selections { get; }
         IReadOnlyList<IGameUnitUltimateProgressionEntry> Ultimates { get; }
@@ -534,10 +545,14 @@ namespace Arcemi.Models
 
     public interface IGameUnitSelectionProgressionEntry
     {
+        string EditNote => null;
+        string OriginalFeature => null;
         string Name { get; }
         string Feature { get; set; }
         int Level { get; }
         bool IsCreation { get; }
+        string OverviewLabel => IsCreation ? Name : $"Level {Level} · {Name}";
+        bool ShowInOverview => IsCreation;
         IReadOnlyList<BlueprintOption> Options { get; }
         bool IsReadOnly { get; }
     }
@@ -608,6 +623,7 @@ namespace Arcemi.Models
         string Path { get; }
 
         bool CanSet => true;
+        bool CanSelect(Portrait portrait) => CanSet;
         void Set(Portrait portrait);
     }
 

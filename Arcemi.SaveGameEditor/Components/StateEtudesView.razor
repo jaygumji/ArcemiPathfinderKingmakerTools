@@ -1,235 +1,510 @@
-﻿@inject IEditFileSession Session
+@using System.Threading
+@inject IEditFileSession Session
 @inject IGameResourcesProvider Resources
+@implements IDisposable
 
-<p class="alert alert-warning">
-    Experimental. Do not play around with this unless you know what you're doing
-    or feel like experimenting with safe backups.
-</p>
-
-@if (OrderedBase == null) {
-    <div class="d-flex justify-content-center">
-      <div class="spinner-border" role="status">
-        <span class="visually-hidden">Loading...</span>
-      </div>
-    </div>
-}
-else {
-    <div class="row top-toolbar">
-        <div class="col-md-6 btn-group">
-            <label class="btn btn-info" for="search-etudes">
-                <span class="oi oi-magnifying-glass"></span>
-            </label>
-            <input id="search-etudes" type="text" class="form-control" placeholder="Search..." @bind="SearchTerm" @bind:event="oninput" />
-        </div>
-    </div>
-
-    <Modal @ref="modalAddEtude">
-        <Title>Add new etude</Title>
-        <Body>
-            <TabControl StartIndex="0">
-                <Tab Name="Search">
-                    <Content>
-                        <Search TItem="IBlueprintMetadataEntry" Items="AddableEtudes" ItemSearchable="b => b.Name.DisplayName" Context="item" OnSelect="a => SelectedEtude = a.Item.Id">
-                            <ResultItemTemplate>
-                                @item.Name.DisplayName
-                            </ResultItemTemplate>
-                        </Search>
-                    </Content>
-                </Tab>
-                <Tab Name="All">
-                    <Content>
-                        <div class="row g-3">
-                            <div class="col-md-12">
-                                <select class="form-select" @bind="SelectedEtude">
-                                    <option value="">Select etude...</option>
-                                    @foreach (var type in AddableEtudes) {
-                                        <option value="@type.Id">@type.DisplayName</option>
-                                    }
-                                </select>
-                            </div>
-                        </div>
-                    </Content>
-                </Tab>
-            </TabControl>
-        </Body>
-        <Footer>
-            <button type="button" class="btn btn-primary" disabled="@(string.IsNullOrEmpty(SelectedEtude))" @onclick="() => AddEtudeAsync()">Confirm</button>
-            <button type="button" class="btn btn-secondary" @onclick="() => modalAddEtude.CloseAsync()">Cancel</button>
-        </Footer>
-    </Modal>
-    <div class="form-list">
-        <div class="row">
-            <div class="col-md-6">
-                <label class="form-label">Name</label>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">State</label>
-            </div>
-            <div class="col-md-3">
-                <button class="btn btn-sm btn-info" @onclick="() => modalAddEtude.OpenAsync()">
-                    <span class="oi oi-plus"></span>
-                </button>
-            </div>
-        </div>
-        @foreach (var etude in Etudes) {
-        <div class="row">
-            <div class="col-md-6 overflow-hidden">
-                <label class="form-label">@etude.DisplayName(Resources)</label>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">@etude.Value</label>
-            </div>
-            <div class="col-md-3">
-                <button class="btn btn-sm btn-secondary" @onclick="() => EditEtudeAsync(etude)">
-                    <span class="oi oi-pencil"></span>
-                </button>
-                <button class="btn btn-sm btn-danger" @onclick="() => RemoveEtude(etude)">
-                    <span class="oi oi-trash"></span>
-                </button>
-            </div>
-
-        </div>
+<div class="filters">
+    <input type="search" class="form-control" placeholder="Search name, blueprint ID or state"
+           aria-label="Search etudes" @bind="_term" @bind:event="oninput" @bind:after="DelaySearchAsync" />
+    <select class="form-select" aria-label="Etude collection" @bind="_scope" @bind:after="ChangeScopeAsync">
+        <option value="saved">In save</option>
+        <option value="available">Absent from save</option>
+        @if (RelatedId != null) {
+            <option value="related">Referencing @Model.Name(RelatedId)</option>
         }
-    </div>
-
-    <Modal @ref="modalEditEtude">
-        <Title>Edit etude @(EtudeState?.DisplayName(Resources))</Title>
-        <Body>
-            @if (EtudeState != null) {
-                <div class="row">
-                    <div class="col-md-4">
-                        <select class="form-select" @bind="EtudeState.Value">
-                            @foreach (var state in EtudeStates.All){
-                                <option value="@state">@state</option>
-                            }
-                        </select>
-                    </div>
+        <option value="modified">Modified since opening</option>
+        <option value="review">Needs review</option>
+    </select>
+    @if (!Available) {
+        <select class="form-select" aria-label="Saved state" @bind="_state" @bind:after="Refresh">
+            <option value="">All states</option>
+            @foreach (string state in EtudeStates.All) {
+                <option value="@state">@state</option>
+            }
+        </select>
+        @if (Json != null) {
+            <select class="form-select" aria-label="Runtime fact" @bind="_fact" @bind:after="Refresh">
+                <option value="">All facts</option>
+                <option value="Active">Active fact</option>
+                <option value="Inactive">Inactive fact</option>
+                <option value="Missing">Missing fact</option>
+            </select>
+        }
+    }
+    <button class="btn btn-outline-secondary" @onclick="Clear">Clear</button>
+</div>
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    @if (Session.CanEdit) {
+        <button class="btn btn-sm btn-outline-primary" @onclick="BrowseAvailable">
+            <span class="oi oi-plus" aria-hidden="true"></span> Add etude
+        </button>
+    }
+    <button class="btn btn-sm btn-outline-secondary" @onclick="ShowModified">Modified since opening (@Model.ModifiedIds.Count())</button>
+    @if (Session.CanEdit) {
+        <button class="btn btn-sm btn-outline-secondary" disabled="@(Model.UndoLabel == null)" @onclick="Undo">
+            @(Model.UndoLabel is string label ? $"Undo · {label}" : "Undo")
+        </button>
+    }
+    @if (Model.GuideEdited) {
+        <small>Undo covers explorer edits made after the last guide change.</small>
+    }
+</div>
+@if (_scope == "review") {
+    <p role="status">@ReviewStatus</p>
+}
+<div class="explorer">
+    <section>
+        <div class="summary" role="status">@_results.Count.ToString("N0") etudes</div>
+        <div class="entries" @key="_revision">
+            @if (_scope == "related" && _reading) {
+                <p>Reading blueprint references…</p>
+            }
+            else if (_scope == "related" && _relationships?.Count is null or 0) {
+                <p>Blueprint data unavailable. Check the game folder in Settings.</p>
+            }
+            else if (_results.Count == 0) {
+                <p class="p-3">@(Available && Resources.Blueprints.GetEntries(BlueprintTypeId.Etude).Count == 0 ? "Load game blueprints in Settings to browse absent etudes." : "No matching etudes.")</p>
+            }
+            else {
+                <Virtualize Items="_results" Context="id" ItemSize="44" OverscanCount="5">
+                    <button class="entry" @key="id" aria-pressed="@(_selected == id ? "true" : "false")"
+                            title="@Model.Name(id)" @onclick="() => Navigate(id)">
+                        <span class="text-truncate">@(Model.IsModified(id) ? "• " : "")@Model.Name(id)</span>
+                        <small>@(Model.State(id) ?? "Absent")</small>
+                    </button>
+                </Virtualize>
+            }
+        </div>
+    </section>
+    <section class="details">
+        @if (_selected is string id) {
+            @if (_back.Count > 0 || _forward.Count > 0) {
+                <div class="d-flex gap-2 mb-2">
+                    <button class="btn btn-sm btn-outline-secondary" disabled="@(_back.Count == 0)" @onclick="() => Move(_back, _forward)">← Back</button>
+                    <button class="btn btn-sm btn-outline-secondary" disabled="@(_forward.Count == 0)" @onclick="() => Move(_forward, _back)">Forward →</button>
                 </div>
-                <div class="row">
-                    @if (EtudeFact == null) {
-                        <p class="alert alert-warning">
-                            This does not add components which a few etudes require,
-                            and therefor this might not work with all etudes.
-                        </p>
-                        <div class="col-md-12">
-                            <button class="btn btn-info" @onclick="UnlockFact">
-                                <span class="oi oi-lock-locked"></span>
-                                Unlock active options
-                            </button>
-                        </div>
+            }
+            <h5>@Model.Name(id)</h5>
+            @if (Model.InternalName(id) is string name && name != Model.Name(id)) {
+                <div>@name</div>
+            }
+            <code>@id</code>
+            @if (Model.IsModified(id)) {
+                <div class="alert alert-info mt-3">
+                    <strong>Changes since opening</strong>
+                    @foreach (string change in Model.Changes(id)) {
+                        <div>@change</div>
+                    }
+                </div>
+            }
+            @foreach (string warning in Model.Warnings(id, _relationships)) {
+                <p class="alert alert-warning mt-2">@warning</p>
+            }
+            @if (Json != null ? !Json.EntriesById.Contains(id) : Model.State(id) == null) {
+                <p class="mt-3">@(Session.CanEdit ? "Preview start to review the records needed to add this etude." : "This etude has no entry in the save.")</p>
+                @if (Json != null && Session.CanEdit && Resources.Blueprints.TryGet(id, out var blueprint)
+                    && Json.FactsById[id].Count() <= 1 && blueprint.Type == Resources.Blueprints.GetType(BlueprintTypeId.Etude)) {
+                    <button class="btn btn-outline-secondary" @onclick="Add">Add state only (Started)</button>
+                }
+            }
+            else {
+                var options = Model.Options(id);
+                <label class="form-label d-block mt-3" for="etude-state">Saved state</label>
+                @if (options.Count == 0 || !Session.CanEdit) {
+                    <strong>@Model.State(id)</strong> <span> (read-only)</span>
+                }
+                else {
+                    <select class="form-select" id="etude-state" value="@Model.State(id)" @onchange="ChangeState">
+                        @if (!options.Contains(Model.State(id))) {
+                            <option value="@Model.State(id)" disabled>@Model.State(id)</option>
+                        }
+                        @foreach (var value in options) {
+                            <option value="@value">@value</option>
+                        }
+                    </select>
+                }
+                @if (Json != null) {
+                    var facts = Json.FactsById[id];
+                    <h6 class="mt-4">Runtime fact</h6>
+                    @if (facts.Count() <= 1 && Json.EntriesById[id].Count() == 1) {
+                        @if (facts.FirstOrDefault() is { } fact) {
+                            <fieldset disabled="@(!Session.CanEdit)">
+                                <label><input type="checkbox" checked="@fact.IsActive" @onchange="args => ChangeFact(nameof(fact.IsActive), args)" /> Active</label>
+                                <label><input type="checkbox" checked="@fact.IsCompleted" @onchange="args => ChangeFact(nameof(fact.IsCompleted), args)" /> Completed</label>
+                                <label><input type="checkbox" checked="@fact.CompletionInProgress" @onchange="args => ChangeFact(nameof(fact.CompletionInProgress), args)" /> Completion in progress</label>
+                            </fieldset>
+                        }
+                        else {
+                            <p>No fact recorded. A new fact may lack components required by this etude.</p>
+                            <button class="btn btn-outline-primary" disabled="@(!Session.CanEdit)" @onclick="AddFact">Add fact</button>
+                        }
+                        @if (Session.CanEdit) {
+                            <div class="mt-4">
+                                @if (_confirm) {
+                                    <p>Remove this entry and its associated fact from the save?</p>
+                                    <button class="btn btn-danger" @onclick="Remove">Confirm removal</button>
+                                    <button class="btn btn-secondary" @onclick="() => _confirm = false">Cancel</button>
+                                }
+                                else {
+                                    <button class="btn btn-outline-danger" @onclick="() => _confirm = true">Remove only this etude</button>
+                                }
+                            </div>
+                        }
+                    }
+                }
+            }
+            @if (Session.CanEdit && !Model.IsCompleting(id) && _preview == null) {
+                <div class="mt-3">
+                    @if (_transition == null) {
+                        @if (Model.State(id) is null or EtudeStates.Unknown or EtudeStates.PreStarted) {
+                            <button class="btn btn-outline-primary" disabled="@_reading" @onclick="() => PreviewTransitionAsync(false)">Preview start</button>
+                        }
+                        @if (Model.State(id) != null) {
+                            <button class="btn btn-outline-danger" disabled="@_reading" @onclick="() => PreviewTransitionAsync(true)">Preview reset</button>
+                        }
                     }
                     else {
-                        <div class="col-md-2">
-                            <div>
-                                <label for="etude-is-active" class="form-label-centered">Active</label>
-                            </div>
-                            <div class="text-center">
-                                <Switch Id="etude-is-active" @bind-IsChecked="EtudeFact.IsActive" />
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div>
-                                <label for="etude-is-completed" class="form-label-centered">Completed</label>
-                            </div>
-                            <div class="text-center">
-                                <Switch Id="etude-is-completed" @bind-IsChecked="EtudeFact.IsCompleted" />
-                            </div>
-                        </div>
-                        <div class="col-md-2">
-                            <div>
-                                <label for="etude-is-completion-inprogress" class="form-label-centered">In progress</label>
-                            </div>
-                            <div class="text-center">
-                                <Switch Id="etude-is-completion-inprogress" @bind-IsChecked="EtudeFact.CompletionInProgress" />
-                            </div>
-                    </div>
+                        <strong>@(_transition.Reset ? "Reset" : "Start") · @_transition.Changes.Count changes</strong>
+                        @if (_transition.Changes.Count > 0) {
+                            <ul class="completion">
+                                @foreach (var change in _transition.Changes) {
+                                    <li title="@change.Id">
+                                        @Model.Name(change.Id)
+                                        <small class="d-block">@change.Reason · @(change.Before ?? "Absent") → @(change.After ?? "Absent")</small>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        @if (_transition.Blocker is string blocker) {
+                            <p role="alert">@blocker</p>
+                        }
+                        else {
+                            <p>@(_transition.Reset ? "Removed facts lose their component data. Flags, quest progress and prior script effects remain." : "Started records get inactive facts. The game handles activation and scripts. New facts may lack component data.")</p>
+                            <button class="btn @(_transition.Reset ? "btn-danger" : "btn-primary")" @onclick="ApplyTransition">
+                                @(_transition.Reset ? "Apply reset" : "Apply start")
+                            </button>
+                        }
+                        <button class="btn btn-outline-secondary" @onclick="() => _transition = null">Cancel</button>
                     }
                 </div>
             }
-        </Body>
-        <Footer>
-            <button type="button" class="btn btn-secondary" @onclick="() => modalEditEtude.CloseAsync()">Done</button>
-        </Footer>
-    </Modal>
-}
+            @if (Model.IsCompleting(id)) {
+                <p class="mt-3">Completion in progress</p>
+            }
+            else if (_transition == null && Session.CanEdit && Model.State(id) == EtudeStates.Started && Model.Options(id).Contains(EtudeStates.Completed)) {
+                <div class="mt-3">
+                    @if (_preview == null) {
+                        <button class="btn btn-outline-primary" disabled="@_reading" @onclick="PreviewAsync">
+                            @(_reading ? "Reading blueprints…" : "Preview completion")
+                        </button>
+                    }
+                    else {
+                        @if (_preview.Blocker is string reason) {
+                            <p role="alert">@reason</p>
+                        }
+                        else {
+                            <strong>Queue completion for @_preview.Changes.Count @(_preview.Changes.Count == 1 ? "etude" : "etudes")</strong>
+                            <p>All listed runtime facts will be marked in progress. Scripts and follow-up etudes depend on the game processing the queue.</p>
+                            <ul class="completion">
+                                @foreach (var change in _preview.Changes) {
+                                    <li title="@change.Id">
+                                        @Model.Name(change.Id)
+                                        <small class="d-block">@(change.ChangeState ? "Started → Completed" : "Child · remains Started")</small>
+                                    </li>
+                                }
+                            </ul>
+                            <button class="btn btn-primary" @onclick="ApplyCompletion">Queue completion</button>
+                        }
+                        <button class="btn btn-outline-secondary" @onclick="() => _preview = null">Cancel</button>
+                    }
+                </div>
+            }
+            <EtudeLinks OnStory="OpenStory" Model="Model" Selected="@id" OnNavigate="Navigate" OnLoaded="RelationshipsLoaded" />
+        }
+        else {
+            <p>Select an etude to inspect its saved state.</p>
+        }
+    </section>
+</div>
 
 @code {
-    [Parameter, EditorRequired]
-    public IGameStateEtudes Model { get; set; }
+    [Parameter, EditorRequired] public EtudeIndex Model { get; set; }
+    private IGameStateEtudes Json => Model as IGameStateEtudes;
+    private EtudeRelationships _relationships;
+    [Parameter] public string RelatedId { get; set; }
+    [Parameter] public string InitialId { get; set; }
+    [Parameter] public EventCallback<(string Source, EtudeStoryReference Reference)> OnStory { get; set; }
+    private Task OpenStory(EtudeStoryReference reference) => OnStory.InvokeAsync((_selected, reference));
+    private EtudePreview _transition;
+    private EtudeCompletionPreview _preview;
+    private bool _reading;
+    private string[] _review;
+    private string ReviewStatus => _reading ? "Checking blueprint relationships…"
+        : _relationships == null || _relationships.Count == 0 ? "Blueprints unavailable. Only saved records were checked."
+        : $"Checked saved records and available parent and group links ({_relationships.Count:N0} of {_relationships.Total:N0} blueprints). Warnings do not change the save.";
 
-    private IEnumerable<IBlueprintMetadataEntry> AddableEtudes => Resources.Blueprints.GetEntries(BlueprintTypeId.Etude)
-        .Where(b => !EtudeCheck.Contains(b.Id))
-        .OrderBy(b => b.DisplayName, StringComparer.Ordinal);
+    private bool Available => _scope == "available";
+    private ICollection<string> _results;
+    private string _scope = "saved";
+    private string _term, _state, _fact, _selected;
+    private bool _confirm;
+    private int _revision;
+    private CancellationTokenSource _pending;
 
-    private Modal modalAddEtude;
-    private Modal modalEditEtude;
-    private string SelectedEtude;
-    private string SearchTerm;
-    private List<KeyValuePairModel<string>> OrderedBase;
-    private EtudeFactItemModel EtudeFact;
-    private HashSet<string> EtudeCheck;
-    private KeyValuePairModel<string> EtudeState;
-    private Dictionary<string, EtudeFactItemModel> EtudeFacts;
-
-    private IEnumerable<KeyValuePairModel<string>> Etudes
+    protected override async Task OnInitializedAsync()
     {
-        get {
-            if (string.IsNullOrEmpty(SearchTerm)) {
-                return OrderedBase;
+        Refresh();
+        if (RelatedId != null) {
+            _scope = "related";
+            await LoadRelationshipsAsync();
+            Refresh();
+        }
+        else if (InitialId != null) {
+            Select(InitialId);
+        }
+    }
+
+    private async Task DelaySearchAsync()
+    {
+        _pending?.Cancel();
+        using var request = new CancellationTokenSource();
+        _pending = request;
+        try {
+            await Task.Delay(200, request.Token);
+            Refresh();
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) {
+        }
+        finally {
+            if (_pending == request) {
+                _pending = null;
             }
-            return OrderedBase.Where(e => e.DisplayName(Resources)?.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase) ?? false);
         }
     }
 
-    protected override void OnInitialized()
-    {
-        if (Session.CanEdit) {
-            EtudeCheck = new HashSet<string>(StringComparer.Ordinal);
-            OrderedBase = Model.Entries
-                .OrderBy(e => e.DisplayName(Resources), StringComparer.Ordinal)
-                .Select(e => {
-                    EtudeCheck.Add(e.Key);
-                    return e;
-                })
-                .ToList();
+    private readonly Stack<string> _back = new();
+    private readonly Stack<string> _forward = new();
 
-            EtudeFacts = Model.Facts
-                .ToDictionary(e => e.Blueprint, StringComparer.Ordinal);
+    private void Navigate(string id)
+    {
+        if (id == _selected) {
+            return;
+        }
+        if (_selected != null) {
+            _back.Push(_selected);
+        }
+        _forward.Clear();
+        Select(id);
+    }
+
+    private void Move(Stack<string> from, Stack<string> to)
+    {
+        to.Push(_selected);
+        Select(from.Pop());
+    }
+
+    private void Select(string id)
+    {
+        _pending?.Cancel();
+        _transition = null;
+        _preview = null;
+        _selected = id;
+        _confirm = false;
+    }
+
+    private void Refresh()
+    {
+        Model.Prepare(Resources.Blueprints);
+        _results = Results();
+        _revision++;
+        if (_selected == null || !_results.Contains(_selected)) {
+            Select(_results.FirstOrDefault());
         }
     }
 
-    private void UnlockFact()
+    private ICollection<string> Results()
     {
-        EtudeFact = Model.AddFact(EtudeState.Key);
-        EtudeFacts.Add(EtudeState.Key, EtudeFact);
+        IEnumerable<string> subset = _scope switch {
+            "related" => _relationships?.Referencing(RelatedId) ?? [],
+            "modified" => Model.ModifiedIds,
+            "review" => _review ??= Model.Review(_relationships).ToArray(),
+            _ => null
+        };
+        return Model.Search(_term, _state, _fact, Available, subset);
     }
 
-    private async Task AddEtudeAsync()
+    private void RelationshipsLoaded(EtudeRelationships graph)
     {
-        var etudeState = Model.AddEntry(SelectedEtude);
-        EtudeCheck.Add(SelectedEtude);
-        OrderedBase.Add(etudeState);
-        OrderedBase.Sort((l, r) => l.DisplayName(Resources).CompareTo(r.DisplayName(Resources)));
-
-        await modalAddEtude.CloseAsync();
-
-        EtudeState = etudeState;
-        EtudeFact = null;
-        await modalEditEtude.OpenAsync();
+        _relationships = graph;
+        _review = null;
+        if (_scope == "review") {
+            Refresh();
+        }
     }
 
-    private async Task EditEtudeAsync(KeyValuePairModel<string> etude)
+    private async Task ChangeScopeAsync()
     {
-        EtudeFact = EtudeFacts.TryGetValue(etude.Key, out var etudeFact) ? etudeFact : null;
-        EtudeState = etude;
-        await modalEditEtude.OpenAsync();
+        SwitchScope();
+        if (_scope == "review") {
+            await LoadRelationshipsAsync();
+        }
     }
 
-    private void RemoveEtude(KeyValuePairModel<string> etude)
+    private async Task PreviewTransitionAsync(bool reset)
     {
-        EtudeCheck.Remove(etude.Key);
-        OrderedBase.Remove(etude);
-        EtudeFacts.Remove(etude.Key, out var fact);
-        Model.Remove(etude, fact);
+        string selected = _selected;
+        _preview = null;
+        await LoadRelationshipsAsync();
+        if (selected == _selected && Session.CanEdit) {
+            _confirm = false;
+            _transition = Model.PreviewTransition(selected, reset, _relationships);
+        }
     }
+
+    private void ApplyTransition()
+    {
+        if (_transition == null || _transition.Selected != _selected || !Session.CanEdit) {
+            return;
+        }
+        if (!Model.ApplyTransition(_transition, _relationships)) {
+            _transition = _transition with { Changes = [], Blocker = "The save has changed. Preview again." };
+            return;
+        }
+        _review = null;
+        _scope = "modified";
+        _term = _state = _fact = "";
+        Select(_selected);
+        Refresh();
+    }
+
+    private async Task PreviewAsync()
+    {
+        string selected = _selected;
+        await LoadRelationshipsAsync();
+        if (selected == _selected && Session.CanEdit) {
+            _confirm = false;
+            _preview = Model.PreviewCompletion(selected, _relationships);
+        }
+    }
+
+    private void ApplyCompletion()
+    {
+        if (_preview == null || _preview.Selected != _selected || !Session.CanEdit) {
+            return;
+        }
+        if (Model.ApplyCompletion(_preview, _relationships)) {
+            AfterEdit();
+        }
+        else {
+            _preview = new(_selected, [], "The save has changed. Preview completion again.");
+        }
+    }
+
+    private async Task LoadRelationshipsAsync()
+    {
+        if (_relationships != null || _reading) {
+            return;
+        }
+        _reading = true;
+        try {
+            RelationshipsLoaded(await Resources.Blueprints.GetEtudeRelationshipsAsync());
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException) {
+            _relationships = null;
+        }
+        finally {
+            _reading = false;
+        }
+    }
+
+    private void BrowseAvailable()
+    {
+        _scope = "available";
+        Clear();
+    }
+
+    private void ShowModified()
+    {
+        _scope = "modified";
+        Clear();
+    }
+
+    private void Undo()
+    {
+        if (Session.CanEdit && Model.Undo() is string id) {
+            _review = null;
+            _scope = Model.State(id) == null ? "available" : "saved";
+            _state = _fact = _term = "";
+            Select(id);
+            Refresh();
+        }
+    }
+
+    private void Clear()
+    {
+        _pending?.Cancel();
+        _term = "";
+        SwitchScope();
+    }
+
+    private void SwitchScope()
+    {
+        _state = _fact = "";
+        Select(null);
+        Refresh();
+    }
+
+    private void ChangeState(ChangeEventArgs args)
+    {
+        Model.SetState(_selected, (string)args.Value);
+        AfterEdit();
+    }
+
+    private void ChangeFact(string property, ChangeEventArgs args)
+    {
+        Json.SetFact(_selected, property, (bool)args.Value);
+        AfterEdit();
+    }
+
+    private void AfterEdit()
+    {
+        _transition = null;
+        _preview = null;
+        _confirm = false;
+        _review = null;
+        if (_scope is "review" or "modified" || !string.IsNullOrEmpty(_state) || !string.IsNullOrEmpty(_fact) || !string.IsNullOrEmpty(_term)) {
+            bool wasListed = _results.Contains(_selected);
+            _results = Results();
+            if (wasListed && !_results.Contains(_selected)) {
+                Select(null);
+            }
+        }
+    }
+
+    private void Add()
+    {
+        _review = null;
+        Json.AddEntry(_selected);
+        _scope = "saved";
+        _state = _fact = "";
+        _term = _selected;
+        _pending?.Cancel();
+        Refresh();
+    }
+
+    private void AddFact()
+    {
+        Json.AddFact(_selected);
+        AfterEdit();
+    }
+
+    private void Remove()
+    {
+        _review = null;
+        Json.Remove(Json.EntriesById[_selected].Single(), Json.FactsById[_selected].SingleOrDefault());
+        Select(null);
+        Refresh();
+    }
+
+    public void Dispose() => _pending?.Cancel();
 }

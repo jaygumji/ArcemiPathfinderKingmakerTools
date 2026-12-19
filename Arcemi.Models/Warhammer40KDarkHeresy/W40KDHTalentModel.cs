@@ -23,9 +23,10 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             Abilities = ReadAbilities();
             _available = canAdd && blueprints is W40KDHBlueprintProvider provider
                 ? provider.AddableFeats : Array.Empty<IBlueprintMetadataEntry>();
+            var byBlueprint = advancements.ToLookup(stat => stat.Blueprint, StringComparer.OrdinalIgnoreCase);
             var entries = unit.ProgressionSelections.Where(fact => fact.IsFeatureFact)
-                .Select(fact => (IGameUnitFeatEntry)new W40KDHFeatureEntry(fact, blueprints.GetNameOrBlueprint(fact.FeatureBlueprint),
-                    advancements.FirstOrDefault(stat => stat.Owns(fact))));
+                .Select(fact => (IGameUnitFeatEntry)new W40KDHFeatureEntry(fact, blueprints,
+                    byBlueprint[fact.FeatureBlueprint].FirstOrDefault(stat => stat.Owns(fact)), byBlueprint[fact.FeatureBlueprint].ToArray()));
             var writer = _available.Count > 0 || unit.ProgressionSelections.Any(fact => _removals.CanRemove(fact.FactId))
                 ? new W40KDHAdditionWriter<IGameUnitFeatEntry>(GetAvailable, Add, _available.Count > 0, CanRemove, Remove)
                 : GameModelCollectionWriter<IGameUnitFeatEntry>.ReadOnly;
@@ -90,7 +91,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             _changed = true;
             return new W40KDHFeatureEntry(new W40KDHParsedProgressionSelection {
                 FactId = id, FeatureBlueprint = entry.Id, IsFeatureFact = true, Rank = 1
-            }, entry.DisplayName, null);
+            }, _blueprints, null);
         }
     }
 }

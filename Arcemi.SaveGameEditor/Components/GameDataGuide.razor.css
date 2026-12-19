@@ -51,6 +51,7 @@
 }
 
 .guide-detail {
+    white-space: pre-line;
     color: var(--editor-muted);
     font-size: .9rem;
 }

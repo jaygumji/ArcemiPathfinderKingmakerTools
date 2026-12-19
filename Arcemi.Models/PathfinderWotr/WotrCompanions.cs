@@ -55,7 +55,12 @@ namespace Arcemi.Models.PathfinderWotr
                 bool failed = story.Quests.Any(q => QuestState(q.Id) == "Failed");
                 bool alternate = story.Name == "Wenduag" && LannFirst || story.Name == "Lann" && Playing("LannDubious");
                 string status = alternate ? "Alternate route" : $"{complete} of {story.Quests.Length} completed";
-                overview.Add(new(story.Name, status, failed ? Warning : Neutral,
+                var outcomes = story.Outcomes.Where(o => Reached(o.Etude)).Select(o => o.Title).ToList();
+                if (story.Name == "Arueshalae" && Redeemed) {
+                    outcomes.Add("Redemption");
+                }
+                overview.Add(new(story.Name, outcomes.Count > 0 ? string.Join(" · ", outcomes) : status,
+                    failed ? Warning : outcomes.Count > 0 ? Complete : Neutral,
                     failed ? "A personal quest failed." : joined ? "Recruited" : "No active companion record"));
                 pages.Add(story.Name switch {
                     "Lann" => Lann(story),
@@ -77,7 +82,7 @@ namespace Arcemi.Models.PathfinderWotr
 
         private IGameDataObject Journal(Story story)
         {
-            var content = new List<IGameData> { History(story) };
+            var content = new List<IGameData>();
             bool redeemed = story.Name == "Arueshalae" && Redeemed;
             string finalQuest = QuestState(story.Quests[^1].Id);
             bool open = InParty(story) && _player.Chapter <= 5 && !redeemed && finalQuest != "Failed"
@@ -87,6 +92,7 @@ namespace Arcemi.Models.PathfinderWotr
             if (open) {
                 RemainingChoices(content, story);
             }
+            content.Add(History(story));
             if (story.Outcomes.Length > 0) {
                 var recorded = story.Outcomes.Where(o => Reached(o.Etude)).ToList();
                 if (redeemed) {
@@ -145,7 +151,7 @@ namespace Arcemi.Models.PathfinderWotr
                     content.Add(Message("The opportunity to invite Wenduag has passed."));
                 }
                 else if (Playing("WenduagRedeemed")) {
-                    content.Add(Recommendation("Wenduag can return", "After Savamelekh, finish Lann’s conversation and invite Wenduag to join. Keep Lann alive to retain both companions."));
+                    content.Add(Recommendation("Wenduag can return", "Wenduag’s invitation follows Lann’s conversation after Savamelekh. Keeping both companions requires Lann’s survival."));
                     content.Add(Dialogue("Act 5 · Invite Wenduag", Choice(Invite, "Recruit", Complete), Choice(Worthy, "Recruit", Complete)));
                 }
                 else if (_player.Chapter <= 3 && !Seen("6d17f0dee27a7a9449d0ee9a641f8266")) {
@@ -262,7 +268,7 @@ namespace Arcemi.Models.PathfinderWotr
                 content.Add(Dialogue("Lann’s request", Choice(Trust, LannReady ? "Requirements met" : "Risk of death", LannReady ? Complete : Failed),
                     Choice(Refuse, "Decline the solo plan", Neutral)));
                 content.Add(Recommendation(LannReady ? "Lann meets the solo plan check" : "Lann’s solo plan is risky",
-                    LannReady ? "When he asks to go alone, you can trust his plan." : "Refuse to let him go alone if the choice is still available. Becoming chief alone is insufficient.",
+                    LannReady ? "Lann meets the conditions for surviving his solo plan." : "Lann may die if he goes alone. Becoming chief alone is insufficient.",
                     LannReady ? GameDataMessageType.Info : GameDataMessageType.Warning));
                 Offer(content, "LannStates", Tribe, "Record Lann’s commitment to the tribe",
                     "Set LannLovesMongrels without replaying the leadership scenes.", g => g.CanHelpLann);

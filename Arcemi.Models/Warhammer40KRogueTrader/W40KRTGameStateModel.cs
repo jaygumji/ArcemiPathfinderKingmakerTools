@@ -65,7 +65,8 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 
         public QuestFactItemModel Ref { get; }
 
-        public string Name => Res.Blueprints.GetNameOrBlueprint(Ref.Blueprint);
+        public string Blueprint => Ref.Blueprint;
+        public string Name => Res.Blueprints.GetNameOrBlueprint(Blueprint);
         public string State { get => Ref.State; set => Ref.State = value; }
         public bool IsCompleted => Ref.State.Eq("Completed");
         public IReadOnlyList<DataOption> StateOptions { get; }
@@ -82,7 +83,8 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         }
 
         public PersistentObjectiveModel Ref { get; }
-        public string Name => Res.Blueprints.GetNameOrBlueprint(Ref.Blueprint);
+        public string Blueprint => Ref.Blueprint;
+        public string Name => Res.Blueprints.GetNameOrBlueprint(Blueprint);
         public string State { get => Ref.State; set => Ref.State = value; }
         public IReadOnlyList<DataOption> StateOptions { get; }
     }

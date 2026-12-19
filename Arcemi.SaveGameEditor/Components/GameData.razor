@@ -1,4 +1,19 @@
-﻿@if (Data is IGameDataTabs or IGameDataChecklist or IGameDataRecommendation) {
+﻿@if (Data is GameDataTable table) {
+    <GameDataTableView @key="table" Data="table" />
+}
+else if (Data is GameDataDisclosure disclosure) {
+    <div class="col-12">
+        <AccordionContainer>
+            <Accordion @key="disclosure.Label" HeaderText="@disclosure.Label" DeferContent="true">
+                <GameData Data="disclosure.Content" ShowHeader="false" ActionInvoked="NotifyActionInvokedAsync" />
+            </Accordion>
+        </AccordionContainer>
+    </div>
+}
+else if (Data is GameDataBrowser browser) {
+    <GameDataBrowserView @key="browser" Data="browser" ActionInvoked="NotifyActionInvokedAsync" />
+}
+else if (Data is IGameDataTabs or IGameDataChecklist or IGameDataRecommendation) {
     <GameDataGuide Data="Data" ActionInvoked="NotifyActionInvokedAsync" />
 }
 else if (Data is IGameDataOptions optData) {
@@ -7,7 +22,7 @@ else if (Data is IGameDataOptions optData) {
             @if (ShowHeader) {
                 <label class="form-label">@optData.Label</label>
             }
-            <select class="form-select" @bind="optData.Value" disabled="@optData.IsReadOnly">
+            <select class="form-select" aria-label="@optData.Label" @bind="optData.Value" @bind:after="() => optData.RefreshOnChange ? NotifyActionInvokedAsync() : Task.CompletedTask" disabled="@optData.IsReadOnly">
                 @foreach (var option in optData.Options) {
                     <option value="@option.Id">@option.Name</option>
                 }
@@ -64,7 +79,7 @@ else if (Data is IGameDataInteger intData) {
             @if (ShowHeader) {
                 <label class="form-label">@intData.Label @(intData.Modifiers > 0 ? "+" + intData.Modifiers : "")</label>
             }
-            <input class="form-control" type="number" @bind="intData.Value" min="@intData.MinValue" max="@intData.MaxValue" disabled="@intData.IsReadOnly" />
+            <input class="form-control" type="number" aria-label="@intData.Label" @bind="intData.Value" @bind:after="() => intData.RefreshOnChange ? NotifyActionInvokedAsync() : Task.CompletedTask" min="@intData.MinValue" max="@intData.MaxValue" disabled="@intData.IsReadOnly" />
         </div>
     </div>
 }
@@ -84,7 +99,7 @@ else if (Data is IGameDataBoolean boolData) {
             @if (ShowHeader) {
                 <label class="form-label">@boolData.Label</label>
             }
-            <Switch @bind-IsChecked="@boolData.Value" IsReadOnly="@boolData.IsReadOnly"></Switch>
+            <Switch @bind-IsChecked="@boolData.Value" @bind-IsChecked:after="() => boolData.RefreshOnChange ? NotifyActionInvokedAsync() : Task.CompletedTask" IsReadOnly="@boolData.IsReadOnly"></Switch>
         </div>
     </div>
 }
@@ -132,23 +147,25 @@ else if (Data is IGameDataList listData) {
                 var first = listData.Entries.First();
                 var props = new List<int>();
 
-                <div class="form-list">
+                var inlineActions = first.Properties.Any(p => p is IGameDataAction or IGameDataSeparator);
+                <div class="form-list field-rows @(inlineActions ? "inline-actions" : "")">
                     <div class="row">
                         <div class="@SizeClassOf(rowListData.NameSize)">Name</div>
                         @for (var i = 0; i < first.Properties.Count; i++) {
                             var prop = first.Properties[i];
-                            if (prop is not IGameDataValue propValue) continue;
-
-                            var size = SizeValueOf(propValue);
+                            if (prop is not (IGameDataValue or IGameDataAction or IGameDataSeparator)) {
+                                continue;
+                            }
+                            var size = SizeValueOf(SizeOf(prop));
                             if (size <= sizeLeft) {
                                 sizeLeft -= size;
                                 props.Add(i);
-                                <div class="col-md-@size">@propValue.Label</div>
+                                <div class="col-@size text-start">@((prop as IGameDataValue)?.Label)</div>
                                 @if (sizeLeft == 0) break;
                             }
                         }
                         @if (listData.Entries.IsRemoveEnabled) {
-                            <div class="col-md-2"></div>
+                            <div class="col-2"></div>
                         }
                     </div>
                     @foreach (var listEntry in listData.Entries.Where(e => !Term.HasValue() || listData.SearchPredicate is null || listData.SearchPredicate(e, Term))) {
@@ -156,10 +173,10 @@ else if (Data is IGameDataList listData) {
                             <div class="@SizeClassOf(rowListData.NameSize)">@listEntry.Name</div>
                             @foreach (var index in props) {
                                 var prop = listEntry.Properties[index];
-                                <GameData Data="@prop" Parent="@listData" ActionInvoked="NotifyActionInvokedAsync" ShowHeader="false"></GameData>
+                                <GameData Data="@prop" Parent="@listData" ActionInvoked="NotifyActionInvokedAsync" ShowHeader="true"></GameData>
                             }
                             @if (listData.Entries.IsRemoveEnabled) {
-                                <div class="col-md-2">
+                                <div class="col-2">
                                     <button class="btn btn-sm btn-danger" @onclick="() => OnListDataRemoveClicked(listData, listEntry)">
                                         <span class="oi oi-trash"></span>
                                     </button>
@@ -275,16 +292,16 @@ else if (Data is IGameDataObject objData) {
 
     private string Term;
 
-    private string SizeClass
-    {
-        get {
-            if (Data is not IGameDataValue dataValue) return "col-md-12";
-            return $"col-md-{SizeValueOf(dataValue)}";
-        }
-    }
-    private string SizeClassOf(GameDataSize size) => $"col-md-{SizeValueOf(size)}";
+    private string SizeClass => Parent is IGameDataRowList ? SizeClassOf(SizeOf(Data)) : $"col-md-{SizeValueOf(SizeOf(Data))}";
+    private string SizeClassOf(GameDataSize size) => $"col-{SizeValueOf(size)}";
 
-    private int SizeValueOf(IGameDataValue dataValue) => SizeValueOf(dataValue.Size);
+    private static GameDataSize SizeOf(IGameData data) => data switch {
+        IGameDataValue value => value.Size,
+        IGameDataAction action => action.Size,
+        IGameDataMessage message => message.Size,
+        IGameDataSeparator separator => separator.Size,
+        _ => GameDataSize.Row
+    };
 
     private int SizeValueOf(GameDataSize size)
     {

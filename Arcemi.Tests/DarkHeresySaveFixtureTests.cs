@@ -1,4 +1,5 @@
 using Arcemi.Models;
+using Arcemi.Models.Warhammer40KDarkHeresy;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -13,8 +14,301 @@ namespace Arcemi.Tests
 {
     public class DarkHeresySaveFixtureTests
     {
+        [Fact]
+        public void EvidenceActionsRoundTripAndRestoreTheOriginalArchive()
+        {
+            string path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ETUDES_SAVE")
+                ?? Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_CLUES_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) {
+                return;
+            }
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                var management = document.Game.Management;
+                var pages = management.AdditionalPages;
+                var browser = Assert.Single(pages.Single(p => p.Name == "Evidence").Properties.OfType<GameDataBrowser>());
+                var saved = Assert.IsType<W40KDHGameAccessor>(document.Game).Player.Data.Investigations;
+                var clue = saved.Clues.First(c => c.Evidence?.Found == true);
+                void Apply(string label)
+                {
+                    var item = browser.Entries().Single(e => e.Matches(clue.Blueprint));
+                    var details = Assert.IsAssignableFrom<IGameDataObject>(item.Details(""));
+                    details.Properties.OfType<IGameDataAction>().Single(a => a.Label == label).Invoke();
+                }
+
+                bool observed = clue.Evidence.Observed.Value;
+                bool hidden = clue.Hidden.Value;
+                Apply(observed ? "Mark unobserved" : "Mark observed");
+                Apply(hidden ? "Reveal" : "Hide");
+                Assert.NotSame(pages, management.AdditionalPages);
+                var note = saved.Addendums?.FirstOrDefault(n => n.Evidence is { Found: true, CanRemove: true });
+                note?.Evidence.SetFound(false);
+                string target = Path.Combine(directory.FullName, "edited.zks");
+                document.Save(target, null);
+                Assert.False(clue.Evidence.HasChanges);
+                CompareOwlArchives(path, target, 0);
+                using (var before = ZipFile.OpenRead(path))
+                using (var after = ZipFile.OpenRead(target)) {
+                    byte[] original = ReadEntry(before.GetEntry("player.owl"));
+                    byte[] edited = ReadEntry(after.GetEntry("player.owl"));
+                    Assert.Equal(original.Length, edited.Length);
+                    Assert.Equal(note == null ? 2 : 3, original.Zip(edited).Count(p => p.First != p.Second));
+                }
+                using (var reopened = new SaveGameDocument(target)) {
+                    var current = Assert.IsType<W40KDHGameAccessor>(reopened.Game).Player.Data.Investigations;
+                    var changed = current.Clues.Single(c => c.Blueprint == clue.Blueprint);
+                    Assert.Equal(!observed, changed.Evidence.Observed);
+                    Assert.Equal(!hidden, changed.Hidden);
+                    Assert.Equal(clue.Source, changed.Source);
+                    Assert.Equal(clue.PlaceOfIssue, changed.PlaceOfIssue);
+                    if (note != null) {
+                        Assert.Equal("Not found", current.Addendums.Single(n => n.Blueprint == note.Blueprint).Status);
+                    }
+                }
+                clue.Evidence.Restore();
+                note?.Evidence.Restore();
+                string restored = Path.Combine(directory.FullName, "restored.zks");
+                document.Save(restored, null);
+                CompareArchives(path, restored, expectChanges: false);
+            }
+            finally {
+                directory.Delete(true);
+            }
+        }
+
         private static readonly string AlphaFixturePath =
             Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TestAreaDirectory", "DarkHeresy_Quick_1.zks");
+
+        [Fact]
+        public void OwlStartAndResetPreserveParentReferencesAndRestoreArchive()
+        {
+            string path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ETUDES_SAVE")
+                ?? Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_CLUES_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) {
+                return;
+            }
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                var index = document.Game.State.EtudeIndex;
+                var parent = index.LiveFacts().First(f => f.ParentKey == null && index.State(f.Id) == "Started");
+                string child = Guid.NewGuid().ToString("N");
+                var graph = new EtudeRelationships();
+                graph.Add(parent.Id, null, false, false, [], [], [], [], []);
+                graph.Add(child, parent.Id, false, false, [], [], [], [], []);
+                var start = index.PreviewTransition(child, false, graph);
+                Assert.Null(start.Blocker);
+                Assert.True(index.ApplyTransition(start, graph));
+                string target = Path.Combine(directory.FullName, "started.zks");
+                document.Save(target, null);
+                using (var reopened = new SaveGameDocument(target)) {
+                    var saved = reopened.Game.State.EtudeIndex;
+                    Assert.Equal("Started", saved.State(child));
+                    Assert.Equal(parent.Key, saved.LiveFacts().Single(f => f.Id == child).ParentKey);
+                    var reset = saved.PreviewTransition(child, true, graph);
+                    Assert.Null(reset.Blocker);
+                    Assert.True(saved.ApplyTransition(reset, graph));
+                    string removed = Path.Combine(directory.FullName, "removed.zks");
+                    reopened.Save(removed, null);
+                    CompareArchives(path, removed, expectChanges: false);
+                }
+                Assert.Equal(child, index.Undo());
+                Assert.Empty(index.ModifiedIds);
+                string original = Path.Combine(directory.FullName, "original.zks");
+                document.Save(original, null);
+                CompareArchives(path, original, expectChanges: false);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void QueuedCompletionSurvivesOwlResizeAndUndoRestoresOriginal()
+        {
+            string path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ETUDES_SAVE")
+                ?? Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_CLUES_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) {
+                return;
+            }
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                var index = document.Game.State.EtudeIndex;
+                var facts = index.LiveFacts().ToDictionary(f => f.Key);
+                var graph = new EtudeRelationships();
+                foreach (var fact in facts.Values) {
+                    string parent = fact.ParentKey == null ? null : facts[fact.ParentKey].Id;
+                    graph.Add(fact.Id, parent, false, false, [], [], [], [], []);
+                }
+                var preview = facts.Values.Where(f => f.ParentKey != null).Select(f => facts[f.ParentKey].Id)
+                    .Distinct().Select(id => index.PreviewCompletion(id, graph)).First(p => p.Changes.Count >= 2);
+                Assert.True(index.ApplyCompletion(preview, graph));
+                string target = Path.Combine(directory.FullName, "queued.zks");
+                document.Save(target, null);
+                using (var reopened = new SaveGameDocument(target)) {
+                    var saved = reopened.Game.State.EtudeIndex;
+                    Assert.All(preview.Changes, change => {
+                        Assert.True(saved.IsCompleting(change.Id));
+                        Assert.Equal(change.ChangeState ? "Completed" : "Started", saved.State(change.Id));
+                    });
+                }
+                Assert.Equal(preview.Selected, index.Undo());
+                Assert.Empty(index.ModifiedIds);
+                string restored = Path.Combine(directory.FullName, "restored.zks");
+                document.Save(restored, null);
+                CompareArchives(path, restored, expectChanges: false);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void EtudesRoundTripWithReputationAndRestoreOriginalArchive()
+        {
+            string path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ETUDES_SAVE")
+                ?? Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_CLUES_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) {
+                return;
+            }
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                var etudes = document.Game.State.EtudeIndex;
+                string id = etudes.Ids.First(key => etudes.State(key) == "Started");
+                var snapshot = ((IComparableSave)document.Game).Snapshot;
+                etudes.SetState(id, "Completed");
+                string target = Path.Combine(directory.FullName, "completed.zks");
+                document.Save(target, null);
+                CompareOwlArchives(path, target, 0);
+                using (var reopened = new SaveGameDocument(target)) {
+                    var saved = reopened.Game.State.EtudeIndex;
+                    Assert.Equal("Completed", saved.State(id));
+                    var diff = snapshot.CompareTo(((IComparableSave)reopened.Game).Snapshot);
+                    Assert.Single(Assert.Single(diff.Properties.OfType<GameDataTable>()).Rows);
+                    saved.SetState(id, "Started");
+                    string reversed = Path.Combine(directory.FullName, "started.zks");
+                    reopened.Save(reversed, null);
+                    CompareArchives(path, reversed, expectChanges: false);
+                }
+
+                var standing = Standings(document)[0];
+                int initial = standing.Value;
+                standing.Value = initial == 0 ? 1 : 0;
+                string combined = Path.Combine(directory.FullName, "combined.zks");
+                document.Save(combined, null);
+                CompareOwlArchives(path, combined, 0);
+                using (var reopened = new SaveGameDocument(combined)) {
+                    Assert.Equal(standing.Value, Standings(reopened)[0].Value);
+                    Assert.Equal("Completed", reopened.Game.State.EtudeIndex.State(id));
+                }
+                standing.Value = initial;
+                Assert.Equal(id, etudes.Undo());
+                Assert.Empty(etudes.ModifiedIds);
+                string restored = Path.Combine(directory.FullName, "restored.zks");
+                document.Save(restored, null);
+                CompareArchives(path, restored, expectChanges: false);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void FlagMembershipRoundTripsWithZeroNegativeAndRestoredValues()
+        {
+            string path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ETUDES_SAVE")
+                ?? Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_CLUES_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) {
+                return;
+            }
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                var player = Assert.IsType<W40KDHGameAccessor>(document.Game).Player;
+                var flags = player.Flags;
+                var rows = player.Data.Story.Single(g => g.Name == "Flags").Values
+                    .Select(pair => new[] { pair.Key, pair.Value, pair.Key }).ToList();
+                string added = Guid.NewGuid().ToString("N");
+                var provider = new W40KDHBlueprintProvider();
+                provider.SetEntries(rows.Select(row => row[2]).Append(added).Select(id =>
+                    new BlueprintMetadataEntry { Guid = id, Name = id, TypeFullName = W40KDHOwlTraversal.FlagBlueprint + ", Code" }).ToArray());
+                var editor = flags.Attach(rows, provider);
+                Assert.NotNull(editor);
+                string removed = rows.First(r => editor.CanChange(r[2]))[2];
+                editor.SetUnlocked(added, true);
+                Check("unlocked", true, "0");
+                var cell = flags.Cell(rows.Single(r => r[2] == added), 1);
+                cell.Value = -7;
+                editor.SetUnlocked(added, true);
+                editor.SetUnlocked(removed, false);
+                Check("swapped", false, "-7");
+                editor.Restore(added);
+                Check("locked", false, null);
+                editor.Restore(removed);
+                string restored = Path.Combine(directory.FullName, "restored.zks");
+                document.Save(restored, null);
+                CompareArchives(path, restored, expectChanges: false);
+
+                void Check(string name, bool present, string value)
+                {
+                    string target = Path.Combine(directory.FullName, name + ".zks");
+                    document.Save(target, null);
+                    CompareOwlArchives(path, target, 0);
+                    using var reopened = new SaveGameDocument(target);
+                    var saved = Assert.IsType<W40KDHGameAccessor>(reopened.Game).Player.Data.Story.Single(g => g.Name == "Flags").Values;
+                    Assert.Equal(present, saved.ContainsKey(removed));
+                    Assert.Equal(value, saved.TryGetValue(added, out string current) ? current : null);
+                    Assert.Equal(rows.Count, saved.Count);
+                    Assert.All(rows, row => Assert.Equal(row[1], saved[row[2]]));
+                }
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
+        public void ExistingFlagRoundTripsWithoutChangingOtherSaveData()
+        {
+            string path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ETUDES_SAVE")
+                ?? Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_CLUES_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) {
+                return;
+            }
+            static GameDataTable Flags(SaveGameDocument save) =>
+                Assert.IsType<GameDataTable>(Assert.Single(save.Game.State.Sections.Single(s => s.Name == "Flags").Properties));
+
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                var flags = Flags(document);
+                Assert.NotNull(flags.IntegerCell);
+                var row = flags.Rows.First(r => flags.IntegerCell(r, 1) != null);
+                var cell = flags.IntegerCell(row, 1);
+                int initial = cell.Value;
+                cell.Value = initial ^ 1;
+                string target = Path.Combine(directory.FullName, "flag.zks");
+                document.Save(target, null);
+                CompareArchives(path, target);
+                using var reopened = new SaveGameDocument(target);
+                var saved = Flags(reopened);
+                var changed = saved.Rows.Single(r => r[2] == row[2]);
+                Assert.Equal(initial ^ 1, saved.IntegerCell(changed, 1).Value);
+                var original = ((IComparableSave)document.Game).Snapshot;
+                var differences = original.CompareTo(((IComparableSave)reopened.Game).Snapshot);
+                Assert.Single(Assert.Single(differences.Properties.OfType<GameDataTable>()).Rows);
+                cell.Value = initial;
+                string restored = Path.Combine(directory.FullName, "restored.zks");
+                document.Save(restored, null);
+                CompareArchives(path, restored, expectChanges: false);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
 
         [Fact]
         public void HeaderCanBeListedWithoutOpeningAnUnsupportedOwlVersion()
@@ -400,6 +694,53 @@ namespace Arcemi.Tests
         }
 
         [Fact]
+        public void QuestAndObjectiveEditsRoundTripWithEtudesAndRestoreOriginalArchive()
+        {
+            string path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ETUDES_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) {
+                return;
+            }
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                var quests = document.Game.State.QuestBook.Entries;
+                Assert.Equal(quests.Count, quests.Select(q => q.Blueprint).Distinct().Count());
+                var records = quests.SelectMany(q => q.Objectives.Cast<IGameStateQuestRecord>().Prepend(q))
+                    .Where(r => !r.IsReadOnly).ToArray();
+                Assert.Contains(records, r => r is IGameStateQuestEntry);
+                Assert.Contains(records, r => r is IGameStateQuestObjectiveEntry);
+                var etudes = document.Game.State.EtudeIndex;
+                string id = etudes.Ids.First(key => etudes.State(key) == "Started");
+                etudes.SetState(id, "Completed");
+                foreach (string state in new[] { "Failed", "Started", "Completed", "None" }) {
+                    foreach (var record in records) {
+                        record.State = state;
+                        Assert.Equal(state, record.State);
+                    }
+                    string destination = Path.Combine(directory.FullName, state + ".zks");
+                    document.Save(destination, null);
+                    CompareOwlArchives(path, destination, 0);
+                    using var reopened = new SaveGameDocument(destination);
+                    Assert.Equal("Completed", reopened.Game.State.EtudeIndex.State(id));
+                    var saved = reopened.Game.State.QuestBook.Entries;
+                    Assert.Equal(quests.Select(q => (q.Blueprint, q.State)), saved.Select(q => (q.Blueprint, q.State)));
+                    Assert.Equal(quests.SelectMany(q => q.Objectives).Select(o => (o.Blueprint, o.State)),
+                        saved.SelectMany(q => q.Objectives).Select(o => (o.Blueprint, o.State)));
+                }
+                foreach (var record in records) {
+                    record.State = record.OriginalState;
+                }
+                etudes.Undo();
+                string restored = Path.Combine(directory.FullName, "restored.zks");
+                document.Save(restored, null);
+                CompareArchives(path, restored, expectChanges: false);
+            }
+            finally {
+                directory.Delete(recursive: true);
+            }
+        }
+
+        [Fact]
         public void BetaQuicksaveExposesAriaAndGameState()
         {
             var path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_BETA_SAVE");
@@ -423,7 +764,7 @@ namespace Arcemi.Tests
             Assert.NotNull(document.Game.MainCharacter.Progression.Data);
             Assert.DoesNotContain(document.Game.MainCharacter.Sections, section => section.Name is "Features" or "Abilities" or "Progression selections");
             var general = Assert.Single(document.Game.MainCharacter.Stats.Groupings, group => group.Name == "General");
-            Assert.All(general, entry => Assert.True(entry.IsReadOnly));
+            Assert.All(general.Where(entry => entry.Name != "Health %"), entry => Assert.True(entry.IsReadOnly));
             var perception = Stat(document.Game.MainCharacter, "Perception");
             Assert.Equal(5, perception.Step);
             Assert.Equal(10, perception.Value);
@@ -435,18 +776,17 @@ namespace Arcemi.Tests
 
             var quests = document.Game.State.QuestBook.Entries;
             Assert.Contains(quests, quest => quest.State == "Started" && quest.Objectives.Count > 0);
-            Assert.All(quests, quest => {
-                Assert.True(quest.IsReadOnly);
-                Assert.All(quest.Objectives, objective => Assert.True(objective.IsReadOnly));
-            });
+            Assert.Contains(quests, quest => !quest.IsReadOnly && quest.Objectives.Any(o => !o.IsReadOnly));
             Assert.DoesNotContain(document.Game.State.Sections, section => section.Name == "Investigations");
             Assert.Equal("Investigations", document.Game.Management.Overview.Name);
 
             Assert.True(document.CanSave);
             Assert.Contains(document.Game.Party.Data.Properties.OfType<IGameDataInteger>(),
-                entry => entry.Label == "Experience rate (%)" && entry.Value == 100 && entry.IsReadOnly);
-            Assert.Contains(document.Game.Party.Data.Properties.OfType<IGameDataText>(),
-                entry => entry.Label == "Difficulty" && entry.Value == "Daring" && entry.IsReadOnly);
+                entry => entry.Label == "Experience rate (%)" && entry.Value == 100 && !entry.IsReadOnly);
+            var history = document.Game.Party.Data.Properties.OfType<GameDataDisclosure>()
+                .Single(section => section.Label == "Lowest recorded difficulty");
+            Assert.Contains(Assert.IsAssignableFrom<IGameDataObject>(history.Content).Properties.OfType<IGameDataText>(),
+                entry => entry.Label == "Minimum difficulty" && entry.Value == "Daring" && entry.IsReadOnly);
         }
 
         [Fact]
@@ -520,13 +860,13 @@ namespace Arcemi.Tests
             finally {
                 directory.Delete(recursive: true);
             }
+        }
 
-            static IGameDataInteger[] Standings(SaveGameDocument save)
-            {
-                var list = Assert.Single(save.Game.Management.Resources.Properties.OfType<IGameDataRowList>());
-                return list.Entries.OrderBy(row => row.Name, StringComparer.Ordinal)
-                    .SelectMany(row => row.Properties.OfType<IGameDataInteger>()).ToArray();
-            }
+        private static IGameDataInteger[] Standings(SaveGameDocument save)
+        {
+            var list = Assert.Single(save.Game.Management.Resources.Properties.OfType<IGameDataRowList>());
+            return list.Entries.OrderBy(row => row.Name, StringComparer.Ordinal)
+                .SelectMany(row => row.Properties.OfType<IGameDataInteger>()).ToArray();
         }
 
         [Fact]
@@ -589,7 +929,8 @@ namespace Arcemi.Tests
                 Assert.Equal(10, diplomacy.Step);
 
                 Assert.False(perception.TrySetValue(11));
-                Assert.False(perception.TrySetValue(25));
+                Assert.True(perception.TrySetValue(25));
+                Assert.True(perception.TrySetValue(10));
                 Assert.False(perception.TrySetValue(0));
                 Assert.Equal(10, perception.Value);
                 Assert.True(perception.TrySetValue(15));
@@ -935,6 +1276,119 @@ namespace Arcemi.Tests
             }
             foreach (var entry in before.Entries.Where(entry => entry.FullName is not ("player.owl" or "party.owl" or "checksums"))) {
                 Assert.Equal(ReadEntry(entry), ReadEntry(after.GetEntry(entry.FullName)));
+            }
+        }
+
+        [Fact]
+        public void ExperienceRateChangesOnlyFutureAwardsAndSurvivesConsecutiveSaves()
+        {
+            string path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ETUDES_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) {
+                return;
+            }
+            static IGameDataInteger Rate(SaveGameDocument save) =>
+                save.Game.Party.Data.Properties.OfType<IGameDataInteger>().Single(f => f.Label == "Experience rate (%)");
+
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                var game = Assert.IsType<W40KDHGameAccessor>(document.Game);
+                var rate = Rate(document);
+                Assert.False(rate.IsReadOnly);
+                int original = rate.Value;
+                rate.Value = -1;
+                Assert.Equal(original, rate.Value);
+                using var source = ZipFile.OpenRead(path);
+                foreach (int value in new[] { 200, 0, original }) {
+                    rate.Value = value;
+                    string target = Path.Combine(directory.FullName, $"{value}.zks");
+                    document.Save(target, null);
+                    using var reopened = new SaveGameDocument(target);
+                    Assert.Equal(value, Rate(reopened).Value);
+                    using var result = ZipFile.OpenRead(target);
+                    foreach (var entry in source.Entries.Where(e => e.FullName != "checksums")) {
+                        byte[] expected = ReadEntry(entry);
+                        if (entry.FullName == "player.owl") {
+                            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(
+                                expected.AsSpan(game.Player.Data.ExperienceRateOffset.Value), value);
+                        }
+                        Assert.Equal(expected, ReadEntry(result.GetEntry(entry.FullName)));
+                    }
+                    if (value != original) {
+                        var changed = Assert.IsType<W40KDHGameAccessor>(reopened.Game);
+                        var comparison = game.Snapshot.CompareTo(changed.Snapshot);
+                        var table = Assert.Single(comparison.Properties.OfType<GameDataTable>());
+                        Assert.Contains(table.Rows, r => r[0] == "Campaign" && r[1] == "Experience rate (%)"
+                            && r[2] == original.ToString() && r[3] == value.ToString());
+                    }
+                    else {
+                        CompareArchives(path, target, expectChanges: false);
+                    }
+                }
+            }
+            finally {
+                directory.Delete(true);
+            }
+        }
+
+        [Fact]
+        public void DarkHeresyDifficultyRoundTripsSeparatelyFromMinimumDifficulty()
+        {
+            string path = Environment.GetEnvironmentVariable("ARCEMI_DARK_HERESY_ETUDES_SAVE");
+            if (string.IsNullOrWhiteSpace(path)) {
+                return;
+            }
+            static IGameDataObject Settings(SaveGameDocument save)
+            {
+                var view = save.Game.Party.Data.Properties.OfType<GameDataDisclosure>()
+                    .Single(d => d.Label == "Difficulty settings");
+                return Assert.IsAssignableFrom<IGameDataObject>(view.Content);
+            }
+
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                using var document = new SaveGameDocument(path);
+                var fields = Settings(document).Properties;
+                var preset = fields.OfType<IGameDataOptions>().Single(f => f.Label == "Difficulty preset");
+                string originalPreset = preset.Value;
+                string named = preset.Value == "Hard" ? "Normal" : "Hard";
+                preset.Value = named;
+                string namedPath = Path.Combine(directory.FullName, "named.zks");
+                document.Save(namedPath, null);
+                using (var namedSave = new SaveGameDocument(namedPath)) {
+                    var values = Settings(namedSave).Properties;
+                    Assert.Equal(named, values.OfType<IGameDataOptions>().Single(f => f.Label == preset.Label).Value);
+                    Assert.Equal(named == "Hard" ? -10 : 10, values.OfType<IGameDataInteger>().Single(f => f.Label == "Skill check modifier").Value);
+                    using var originalArchive = ZipFile.OpenRead(path);
+                    using var namedArchive = ZipFile.OpenRead(namedPath);
+                    foreach (var entry in originalArchive.Entries.Where(e => e.FullName != "settings.json")) {
+                        Assert.Equal(ReadEntry(entry), ReadEntry(namedArchive.GetEntry(entry.FullName)));
+                    }
+                }
+                var skill = fields.OfType<IGameDataInteger>().Single(f => f.Label == "Skill check modifier");
+                int selected = skill.Value == -5 ? 7 : -5;
+                skill.Value = selected;
+                var respec = fields.OfType<IGameDataBoolean>().Single(f => f.Label == "Respec allowed");
+                respec.Value = !respec.Value;
+                string target = Path.Combine(directory.FullName, "custom.zks");
+                document.Save(target, null);
+                using var reopened = new SaveGameDocument(target);
+                var saved = Settings(reopened).Properties;
+                Assert.Equal("Custom", saved.OfType<IGameDataOptions>().Single(f => f.Label == preset.Label).Value);
+                Assert.Equal(selected, saved.OfType<IGameDataInteger>().Single(f => f.Label == skill.Label).Value);
+                Assert.Equal(respec.Value, saved.OfType<IGameDataBoolean>().Single(f => f.Label == respec.Label).Value);
+                using var before = ZipFile.OpenRead(path);
+                using var after = ZipFile.OpenRead(target);
+                foreach (var entry in before.Entries.Where(e => e.FullName != "settings.json")) {
+                    Assert.Equal(ReadEntry(entry), ReadEntry(after.GetEntry(entry.FullName)));
+                }
+                preset.Value = originalPreset;
+                string restored = Path.Combine(directory.FullName, "original.zks");
+                document.Save(restored, null);
+                CompareArchives(path, restored, expectChanges: false);
+            }
+            finally {
+                directory.Delete(true);
             }
         }
 

@@ -5,6 +5,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Arcemi.Tests" />
+    <EmbeddedResource Include="PathfinderWotr/WotrCrusadeRelics.json" />
     <PackageReference Include="AssetsTools.NET" Version="3.0.5" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="SharpCompress" Version="0.50.11" />

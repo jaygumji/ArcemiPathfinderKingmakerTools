@@ -40,7 +40,7 @@ namespace Arcemi.Models.PathfinderWotr
             Object(title + " · Spoilers", [Checklist("Dialogue choices", choices)], isCollapsable: true);
 
         private GameDataCheck FlagRecord(string name, string id) =>
-            new(name, Flag(id) is { } flag ? $"Unlocked · {flag.Value}" : "Locked or absent", Neutral, id);
+            new(name, Flag(id) is { } flag ? $"In save · {flag.Value}" : "Not in save", Neutral, id);
 
         private static GameDataCheck Check(string title, bool met, string detail = null) =>
             new(title, met ? "Met" : "Not confirmed", met ? Complete : Pending, detail);
@@ -64,7 +64,7 @@ namespace Arcemi.Models.PathfinderWotr
                 return;
             }
             WotrStoryGuide Refresh() => new(_player, _etudes);
-            content.Add(Recommendation(label, detail + " Experimental. Use Save As to test on a separate copy.",
+            content.Add(Recommendation(label, detail + " Experimental.",
                 GameDataMessageType.Warning, Action(label, () => {
                     var current = Refresh();
                     if (Allowed(current)) {
@@ -75,19 +75,19 @@ namespace Arcemi.Models.PathfinderWotr
 
         private void Activate(string parent, string target)
         {
-            var entry = _etudes.AddEntry(_ids[target]);
+            var entry = _etudes.AddEntry(_ids[target], fromGuide: true);
             EtudeFactItemModel fact = null;
             try {
-                fact = _etudes.AddFact(_ids[target], _facts[_ids[parent]].Single());
+                fact = _etudes.AddFact(_ids[target], _facts[_ids[parent]].Single(), fromGuide: true);
                 fact.AttachTime = _player.GameTime;
                 fact.IsActive = true;
                 if (target == Stone) {
                     // Both children stay Started. Only one member of the WardstoneInDrezen group plays.
-                    _facts[_ids[NoStone]].Single().IsActive = false;
+                    _etudes.SetFact(_ids[NoStone], nameof(EtudeFactItemModel.IsActive), false, fromGuide: true);
                 }
             }
             catch {
-                _etudes.Remove(entry, fact);
+                _etudes.Remove(entry, fact, fromGuide: true);
                 throw;
             }
         }
@@ -146,7 +146,7 @@ namespace Arcemi.Models.PathfinderWotr
             }
             else {
                 content.Add(Recommendation(protectedReturn ? "Both rescues should be possible" : "The Wardstone can protect both groups",
-                    "Finish both rescue objectives before speaking to the Storyteller. Without protection, entering the prison fight can cost the tavern, and finishing the tavern conversation can cost Hilor."));
+                    "Both rescue objectives are checked during the Storyteller conversation. Without protection, entering the prison fight can cost the tavern, and finishing the tavern conversation can cost Hilor."));
                 if (prison.State == Pending && !Seen(FreePrisoners.Id) && !Seen(LeavePrisoners.Id)) {
                     content.Add(Dialogue("Hilor at the prison", Choice(FreePrisoners, "Help free prisoners", Complete),
                         Choice(LeavePrisoners, "Abandon prisoners", Warning)));
@@ -172,7 +172,7 @@ namespace Arcemi.Models.PathfinderWotr
                 Check("Trickster recruitment active", Playing(Ally))
             ]));
             if (_player.Chapter <= 2 && !Confronted && !NurahDead) {
-                content.Add(Message("Gather evidence and confront Nurah in camp after the Lost Chapel. Choose the Trickster reply proposing that you work together."));
+                content.Add(Message("The Trickster alliance reply depends on the evidence and the camp confrontation after the Lost Chapel."));
                 content.Add(Dialogue("Camp confrontation", Choice(Recruit, "Requires Trickster unlock", Playing(Trickster) ? Complete : Pending)));
                 Offer(content, "TricksterStates", Trickster, "Unlock Trickster dialogue",
                     "Enable TricksterUnlocked for dialogue and other path prerequisites. Your current mythic class stays unchanged.",
@@ -201,8 +201,8 @@ namespace Arcemi.Models.PathfinderWotr
                 content.Add(Message("Nurah is recorded as dead or imprisoned. Check an earlier save before relying on her intervention."));
             }
             else {
-                content.Add(Recommendation(Playing(Ally) ? "Save the temple’s inhabitants" : "Nurah’s intervention is uncertain", Playing(Ally)
-                    ? "Choose to save the inhabitants. Nurah’s recruitment satisfies the check for her to stop Mutasafen."
+                content.Add(Recommendation(Playing(Ally) ? "Nurah’s intervention" : "Nurah’s intervention is uncertain", Playing(Ally)
+                    ? "When the inhabitants are saved, Nurah’s recruitment satisfies the check for her to stop Mutasafen."
                     : "Saving the inhabitants alone may let Mutasafen escape. Gold Dragon also has an appeal if Nurah appears."));
                 var choices = new List<GameDataCheck> {
                     Choice(SaveTemple, Playing(Ally) ? "Nurah intervenes" : "Escape risk", Playing(Ally) ? Complete : Warning)

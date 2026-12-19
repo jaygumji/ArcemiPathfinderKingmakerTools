@@ -7,11 +7,14 @@ namespace Arcemi.Models.PathfinderWotr
 {
     public class WotrGameManagementModel : IGameManagementModel
     {
-        public WotrGameManagementModel(PlayerModel player)
+        public IReadOnlyList<IGameDataObject> AdditionalPages { get; } = Array.Empty<IGameDataObject>();
+
+        public WotrGameManagementModel(PlayerModel player, InventoryModel inventory = null)
         {
             // Where(l => l.IsFactionCrusaders()) ?? Array.Empty<PlayerLeaderModel>()
             Ref = player;
             if (player.Kingdom is null) return;
+            AdditionalPages = [WotrCrusadeRelics.Create(player, inventory)];
             Members = new GameModelCollection<IGameManagementMemberModelEntry, PlayerLeaderModel>(player.LeadersManager?.Leaders, a => new WotrGameManagementMemberModelEntry(a), l => l.IsFactionCrusaders());
             Armies = player?.GlobalMaps?.SelectMany(m => m.Armies).Where(a => a.Data.IsFactionCrusaders()).Select(a => new WotrGameManagementArmyModelEntry(a)).ToArray();
             Tasks = player.Kingdom?.Leaders?.Where(l => l.AssignedTask is object).Select(l => new WotrGameManagementTaskModelEntry(l.AssignedTask)).ToArray();

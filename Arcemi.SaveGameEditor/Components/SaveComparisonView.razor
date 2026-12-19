@@ -1,0 +1,86 @@
+@using System.IO
+@inject IEditFileSession Session
+
+<div class="my-3">
+    <p>Compare a save from this folder with the open save as it was loaded. Later edits are excluded.</p>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <label for="comparison-before">Before</label>
+        <select id="comparison-before" class="form-select w-auto" disabled="@_busy" @bind="_before" @bind:after="Clear">
+            <option value="">Select a save…</option>
+            @foreach (var file in _files) {
+                <option value="@file.FullName">@file.Name · @file.LastWriteTime.ToString("g")</option>
+            }
+        </select>
+        <strong>After · @Session.Location.Name</strong>
+        <button type="button" class="btn btn-primary" @onclick="CompareAsync" disabled="@(_busy || string.IsNullOrEmpty(_before))">
+            @(_busy ? "Comparing…" : "Compare")
+        </button>
+        <button type="button" class="btn btn-secondary" @onclick="Refresh" disabled="@_busy">Refresh</button>
+    </div>
+</div>
+@if (_error != null) {
+    <p class="alert alert-warning">@_error</p>
+}
+@if (_result != null) {
+    <GameData Data="_result" ShowHeader="false" />
+}
+
+@code {
+    [Parameter] public SaveSnapshot Snapshot { get; set; }
+    private FileInfo[] _files = [];
+    private string _before;
+    private string _error;
+    private bool _busy;
+    private IGameDataObject _result;
+
+    protected override void OnInitialized() => Refresh();
+
+    private void Clear()
+    {
+        _result = null;
+        _error = null;
+    }
+
+    private void Refresh()
+    {
+        Clear();
+        _before = null;
+        _files = [];
+        try {
+            _files = new DirectoryInfo(Session.Location.Directory).EnumerateFiles()
+                .Where(f => f.Name.EndsWith(".zks", StringComparison.OrdinalIgnoreCase)
+                    || f.Name.EndsWith(".zks.bck", StringComparison.OrdinalIgnoreCase))
+                .Where(f => f.FullName != Session.Location.FilePath)
+                .OrderByDescending(f => f.LastWriteTimeUtc).ToArray();
+            if (_files.Length == 0) {
+                _error = "No other saves or backups found in this folder.";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task CompareAsync()
+    {
+        Clear();
+        _busy = true;
+        var path = _files.Single(f => f.FullName == _before).FullName;
+        var definition = Session.Game.Definition;
+        try {
+            _result = await Task.Run(() => {
+                using var document = new SaveGameDocument(path);
+                if (document.Game.Definition != definition || document.Game is not IComparableSave { Snapshot: { } before }) {
+                    throw new InvalidDataException("Choose a supported save from the same game with player data.");
+                }
+                return before.CompareTo(Snapshot);
+            });
+        }
+        catch (Exception ex) {
+            _error = $"Could not compare this save. {ex.Message}";
+        }
+        finally {
+            _busy = false;
+        }
+    }
+}

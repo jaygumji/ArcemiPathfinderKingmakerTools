@@ -1,0 +1,140 @@
+@inject IGameResourcesProvider Resources
+
+<div class="mt-3">
+    <button class="btn btn-outline-secondary" aria-expanded="@(_expanded ? "true" : "false")" @onclick="ToggleAsync">
+        @(_expanded ? "Hide relationships" : "Show relationships")
+    </button>
+    @if (_expanded) {
+        @if (_error != null) {
+            <p class="mt-2" role="alert">@_error</p>
+        }
+        else if (_graph == null) {
+            <p class="mt-2" role="status">Reading etude blueprints…</p>
+        }
+        else if (_graph.Count == 0) {
+            <p class="mt-2">No relationship data available. Check the game folder in Settings.</p>
+        }
+        else {
+            @if (_graph.Count != _graph.Total) {
+                <small class="d-block mt-2">Read @_graph.Count of @_graph.Total etude blueprints. Some links may be missing.</small>
+            }
+            @if (_graph.Story(Selected).Any()) {
+                <div class="mt-3">
+                    <strong>Flags and quests</strong>
+                    <p>These blueprint references may check or change state. Open a record to inspect the save.</p>
+                    @foreach (var reference in _graph.Story(Selected).OrderBy(r => r.Kind).ThenBy(r => Model.Name(r.Id))) {
+                        <button class="relation" title="@reference.Id" disabled="@(!OnStory.HasDelegate)"
+                                @onclick="() => OnStory.InvokeAsync(reference)">
+                            <span>@Model.Name(reference.Id)</span>
+                            <small>@reference.Kind · @reference.Context</small>
+                        </button>
+                    }
+                </div>
+            }
+            @if (!_graph.IsIndexed(Selected)) {
+                <p class="mt-2">Only incoming references are available for this etude.</p>
+            }
+            else if (_groups.Count == 0) {
+                <p class="mt-2">No direct relationships found.</p>
+            }
+            @foreach (var (title, links) in _groups) {
+                <div class="mt-3">
+                    <strong>@title</strong> <small>(@links.Length)</small>
+                    @foreach (var link in links.Take(_limits.GetValueOrDefault(title, PageSize))) {
+                        @if (link.Id.Equals(Selected, StringComparison.OrdinalIgnoreCase)) {
+                            <div class="relation">This etude references itself.</div>
+                        }
+                        else {
+                            <button class="relation" title="@link.Id" @onclick="() => OnNavigate.InvokeAsync(link.Id)">
+                                <span>@Model.Name(link.Id)</span>
+                                <small>@(Model.State(link.Id) ?? "Absent")</small>
+                            </button>
+                        }
+                        @if (link.StartsParent || link.CompletesParent) {
+                            <small class="d-block">@Behavior(link)</small>
+                        }
+                    }
+                    @if (links.Length > _limits.GetValueOrDefault(title, PageSize)) {
+                        <button class="btn btn-link btn-sm" @onclick="() => ShowMore(title)">Show more</button>
+                    }
+                </div>
+            }
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EtudeIndex Model { get; set; }
+    [Parameter, EditorRequired] public string Selected { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> OnNavigate { get; set; }
+
+    [Parameter] public EventCallback<EtudeStoryReference> OnStory { get; set; }
+    [Parameter] public EventCallback<EtudeRelationships> OnLoaded { get; set; }
+
+    private const int PageSize = 8;
+    private readonly Dictionary<string, int> _limits = new();
+    private readonly List<(string Title, EtudeLink[] Links)> _groups = [];
+    private EtudeRelationships _graph;
+    private string _current, _error;
+    private bool _expanded, _loading;
+
+    private async Task ToggleAsync()
+    {
+        _expanded = !_expanded;
+        if (!_expanded || _loading) {
+            return;
+        }
+        if (_graph != null) {
+            UpdateLinks();
+            return;
+        }
+        _error = null;
+        _loading = true;
+        try {
+            _graph = await Resources.Blueprints.GetEtudeRelationshipsAsync();
+            await OnLoaded.InvokeAsync(_graph);
+            UpdateLinks();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException) {
+            _error = "Could not read the blueprint archive. Check the game folder and reload game data.";
+        }
+        finally {
+            _loading = false;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_expanded && _graph != null && _current != Selected) {
+            UpdateLinks();
+        }
+    }
+
+    private void UpdateLinks()
+    {
+        _current = Selected;
+        _groups.Clear();
+        _limits.Clear();
+        foreach (var group in _graph.Links(Selected).GroupBy(link => link.Relation)
+            .OrderBy(g => g.Key switch { "Parent" => 0, "Children" => 1, _ => 2 })) {
+            if (group.Key is "Conflict group" or "Exclusion group") {
+                foreach (var link in group) {
+                    var members = _graph.Members(link.Id).Where(id => id != Selected)
+                        .OrderBy(Model.Name).Select(id => new EtudeLink(link.Relation, id)).ToArray();
+                    _groups.Add(($"{group.Key} · {Model.Name(link.Id)}", members));
+                }
+            }
+            else {
+                _groups.Add((group.Key, group.OrderBy(link => Model.Name(link.Id)).ToArray()));
+            }
+        }
+    }
+
+    private void ShowMore(string title) => _limits[title] = _limits.GetValueOrDefault(title, PageSize) + PageSize;
+
+    private static string Behavior(EtudeLink link) => (link.StartsParent, link.CompletesParent) switch {
+        (true, true) => "The child can start and complete its parent.",
+        (true, false) => "Starting the child can start its parent.",
+        _ => "Completing the child can complete its parent."
+    };
+}

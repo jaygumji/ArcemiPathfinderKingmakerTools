@@ -375,45 +375,94 @@ h5{
     color: red;
 }
 
-.form-list {
-
-    > div:first-child {
-        > div {
-            font-size: 1.1rem;
-        }
-    }
-
-    > div:nth-child(2n) {
-        > div {
-            background-color: var(--editor-stripe);
-        }
-    }
-
-    > div > div:last-child {
-        text-align: right;
-    }
-
-    &.static-content {
-        > div:nth-child(2n) {
-            > div {
-                background-color: inherit;
-            }
-        }
-
-        > div > div:last-child {
-            text-align: inherit;
-        }
-    }
-
-    .form-group {
-        margin-bottom: 0;
-    }
-
-    .form-control, .form-select {
-        height: calc(1.0em + .75rem + 2px);
-    }
+.data-table td {
+  vertical-align: middle;
 }
-
+.data-table .compact {
+  width: 1%;
+}
+.data-table td.compact,
+.data-table .row-actions button {
+  white-space: nowrap;
+}
+.data-table td:not(.compact, .row-actions) {
+  min-width: 9rem;
+  overflow-wrap: anywhere;
+}
+.data-table .row-actions {
+  min-width: 7rem;
+}
+.form-list > div:first-child > div {
+  font-size: 1.1rem;
+}
+.form-list > div:nth-child(2n) > div {
+  background-color: var(--editor-stripe);
+}
+.form-list > div > div:last-child {
+  text-align: right;
+}
+.form-list.static-content > div:nth-child(2n) > div {
+  background-color: inherit;
+}
+.form-list.static-content > div > div:last-child {
+  text-align: inherit;
+}
+.form-list .form-group {
+  margin-bottom: 0;
+}
+.form-list .form-control {
+  height: calc(1em + 0.75rem + 2px);
+}
+.form-list .form-select {
+  height: auto;
+  min-height: calc(1.5em + 0.75rem + 2px);
+}
+.form-list.field-rows {
+  container-type: inline-size;
+}
+.form-list.field-rows > .row > div {
+  overflow-wrap: anywhere;
+  padding-block: .35rem;
+  align-content: center;
+  text-align: left;
+}
+.form-list.field-rows .form-label {
+  display: none;
+}
+@container (width < 40rem) {
+  .form-list.field-rows:not(.inline-actions) > .row:first-child {
+    display: none;
+  }
+  .form-list.field-rows:not(.inline-actions) > .row > div {
+    width: 100%;
+  }
+  .form-list.field-rows:not(.inline-actions) > .row > div:first-child {
+    font-weight: 600;
+  }
+  .form-list.field-rows:not(.inline-actions) .form-group:has(.form-label) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: .5rem;
+    align-items: center;
+  }
+  .form-list.field-rows:not(.inline-actions) .form-label {
+    display: block;
+    margin: 0;
+  }
+}
+@container (width < 34rem) {
+  .form-list.inline-actions > .row:first-child {
+    display: none;
+  }
+  .form-list.inline-actions > .row > div:first-child {
+    width: 100%;
+    font-weight: 600;
+  }
+  .form-list.inline-actions > .row > .col-2,
+  .form-list.inline-actions > .row > .col-4 {
+    width: 50%;
+  }
+}
 .inventory-list .inventory-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 3rem minmax(3.5rem, 12%) minmax(4.5rem, 12%) calc(2.5rem * var(--inventory-action-slots) + 0.75rem);

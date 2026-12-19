@@ -101,9 +101,9 @@ namespace Arcemi.Models.PathfinderWotr
                 ])
             };
             if (BeforeArena && Playing("SosielInParty")) {
-                content.Add(Recommendation(HomeAvailable ? "Bring Trever home" : "Check Sosiel’s earlier choices",
-                    HomeAvailable ? "Follow Sosiel’s quest to Battlebliss. Choose the reply that offers to take Trever home, then survive the fight together."
-                        : "Discuss how the war changed Trever. Check the Sosiel tab for earlier options before arranging the arena meeting."));
+                content.Add(Recommendation(HomeAvailable ? "Recruitment available" : "Recruitment conditions unmet",
+                    HomeAvailable ? "Recruitment depends on the offer to take Trever home at Battlebliss and survival of the joint fight."
+                        : "Sosiel’s earlier replies about how the war changed Trever affect the arena meeting."));
                 if (CanFixTrever) {
                     content.Add(TreverFix());
                 }
@@ -114,7 +114,7 @@ namespace Arcemi.Models.PathfinderWotr
                     Choice(Hero, "Hero ending", Failed)));
             }
             else if (!BeforeArena && !Playing("TreverInParty")) {
-                content.Add(Message(VictimRoute && !TreverLost ? "Finish the joint fight and check the roster afterward."
+                content.Add(Message(VictimRoute && !TreverLost ? "The roster entry can appear after the joint fight."
                     : "To change the outcome, use a save before arranging Sosiel’s meeting at Battlebliss."));
             }
             content.Add(Checklist("Sosiel’s counters", [

@@ -23,7 +23,7 @@ namespace Arcemi.Models.PathfinderWotr
             var current = Refresh();
             if (current.CanReset()) {
                 var id = current._ids[WarningMarker];
-                _etudes.Remove(current._states[id].Single(), current._facts[id].Single());
+                _etudes.Remove(current._states[id].Single(), current._facts[id].Single(), fromGuide: true);
             }
         }
 
@@ -49,23 +49,23 @@ namespace Arcemi.Models.PathfinderWotr
             CurrentChoices(content, "Arueshalae");
             var tips = new List<IGameData>();
             if (Chapter < 3 && !jail) {
-                tips.Add(Recommendation("Chapter 3 · Prison", "Respect her boundaries. Suggesting that she satisfy her desires can record a mistake or end the romance if a mistake is already recorded."));
+                tips.Add(Recommendation("Chapter 3 · Prison", "Suggesting that she satisfy her desires can record a mistake or end the romance if a mistake is already recorded."));
             }
             if (Chapter < 4 && !DreamStarted) {
-                tips.Add(Recommendation("Chapter 4 · Dream invitation", "Agree to help her enter the dream. Refusing or telling her to find someone else ends the romance."));
+                tips.Add(Recommendation("Chapter 4 · Dream invitation", "Refusing to help her enter the dream or telling her to find someone else ends the romance."));
                 if (!Seen("90ef4c55cea452047b2f5776773559e1")) {
                     tips.Add(Recommendation("Chapter 4 · Dream conversation", AtRisk
                         ? "Suggesting a kiss in the dream will end this romance because a mistake is already recorded."
-                        : "Avoid suggesting a kiss in the dream. The game records this as a mistake.", Warning));
+                        : "Suggesting a kiss in the dream records a mistake.", Warning));
                 }
             }
             if (Chapter < 5) {
-                tips.Add(Recommendation("Chapter 5 · Back from the dream", "Finish the conversation after returning from the dream. The game records the romance conclusion here and tracks the true ending separately."));
+                tips.Add(Recommendation("Chapter 5 · Back from the dream", "The conversation after the dream records the romance conclusion. The true ending is tracked separately."));
             }
             AddTips(content, tips);
             if (CanReset()) {
                 string origin = Seen("295c26e3633cd9541af225aeb210ea58") ? "The prison conversation recorded a mistake. " : "";
-                content.Add(Recommendation("Optional repair", origin + "Remove the ArueshalaeRomance_Fail entry and its fact. This leaves dialogue history intact. Save a copy before testing in game.",
+                content.Add(Recommendation("Optional repair", origin + "Remove the ArueshalaeRomance_Fail entry and its fact. This leaves dialogue history intact.",
                     Warning, Action("Clear recorded mistake", ResetWarning, () => Refresh().CanReset())));
             }
         }
@@ -102,31 +102,31 @@ namespace Arcemi.Models.PathfinderWotr
             CurrentChoices(content, "Galfrey", message);
             var tips = new List<IGameData>();
             if (Chapter < 3 && !arrived) {
-                tips.Add(Recommendation("Chapter 3 · Galfrey’s arrival", "Make time for the conversation. Choosing to attack the Midnight Fane immediately ends the romance.", Warning));
+                tips.Add(Recommendation("Chapter 3 · Galfrey’s arrival", "Choosing to attack the Midnight Fane immediately ends the romance.", Warning));
             }
             if (Chapter < 3 && !lexicon && !Seen("878ad1608527aec41b3a87bfe8afdbcd") && !Seen("46e2395ae2df0fb49ae9cebd9a37aa50")) {
-                tips.Add(Recommendation("Chapter 3 · Midnight Fane", "If you still carry the Lexicon, avoid claiming it is in the laboratory. Failing that bluff ends the romance.", Warning));
+                tips.Add(Recommendation("Chapter 3 · Midnight Fane", "When the Lexicon is still in the inventory, a failed bluff about leaving it in the laboratory ends the romance.", Warning));
             }
             if (Chapter < 5 && !Accepted && !rejected) {
                 if (!received && !message && !letter) {
-                    tips.Add(Recommendation("Chapter 5 · Return to Drezen", "Talk to the Storyteller about Galfrey. His conversation can give you her farewell letter and start the message quest."));
+                    tips.Add(Recommendation("Chapter 5 · Return to Drezen", "The Storyteller’s conversation about Galfrey can grant her farewell letter and start the message quest."));
                 }
                 if (!letter) {
-                    tips.Add(Recommendation("Chapter 5 · Iz", "Discuss her letter and avoid insulting her as a ruler. That insult ends the romance.", Warning));
+                    tips.Add(Recommendation("Chapter 5 · Iz", "Insulting Galfrey as a ruler during the letter conversation ends the romance.", Warning));
                 }
                 if (!Seen("1ccf3a9a53c393b41a40e3654ef68c8f") && (!message || !Playing("GalfreyTrueFeelings"))) {
-                    tips.Add(Recommendation("Chapter 5 · The Storyteller", "Finish the message quest and ask about the letter at Iz. The extra reply also requires Galfrey’s true feelings to be revealed."));
+                    tips.Add(Recommendation("Chapter 5 · The Storyteller", "The extra reply requires completion of the message quest, the question about the letter at Iz and Galfrey’s true feelings to be revealed."));
                 }
             }
             if (Chapter < 5 && !Accepted) {
                 string conflicts = string.Join(", ", OtherRomances);
                 tips.Add(Recommendation("Chapter 5 · Drezen", conflicts.Length > 0
                     ? $"Galfrey checks other active romances directly. Currently detected — {conflicts}. Changing RomanceCount alone will not unlock this conversation."
-                    : rejected ? "After the earlier refusal, tell Galfrey you are free of other obligations if the option appears."
-                    : "Ask Galfrey to spend time alone. No competing romance is currently playing.", conflicts.Length > 0 ? Warning : Info));
+                    : rejected ? "An earlier refusal is recorded. A follow-up reply concerns other obligations."
+                    : "No competing romance is currently playing.", conflicts.Length > 0 ? Warning : Info));
             }
             if (Chapter < 6 && !Seen("cb9c857f03259f8479d5c30142d06825")) {
-                tips.Add(Recommendation("Threshold · Final conversation", "Declare your love and invite Galfrey to join you for the final battle. This starts her romance ending."));
+                tips.Add(Recommendation("Threshold · Final conversation", "Declaring love and inviting Galfrey to the final battle starts her romance ending."));
             }
             AddTips(content, tips);
         }

@@ -13,7 +13,7 @@ else {
             <input id="search" type="text" class="form-control" placeholder="Search..." @bind="SearchTerm" @bind:event="oninput" />
         </div>
         @if (Inventory.Items.IsAddEnabled) {
-            <InventoryAddItem Inventory="Inventory" OnItemAdded="item => StateHasChanged()" />
+            <InventoryAddItem Inventory="Inventory" OnItemAdded="item => RefreshItems()" />
         }
     </div>
 
@@ -29,7 +29,7 @@ else {
             <div>Charges</div>
             <div></div>
         </div>
-        @if (!Items.Any()) {
+        @if (Inventory.Items.Count == 0) {
             <div class="row">
                 <div class="col-md-12">
                     <p class="alert alert-info">Inventory is empty</p>
@@ -39,7 +39,7 @@ else {
         else {
             @foreach (var item in Items) {
             var type = item.Type.OrIfEmpty("Item");
-            <div class="inventory-row">
+            <div class="inventory-row" @key="item">
                 <div class="text-truncate" title="@item.Name">@item.Name</div>
                 <div class="inventory-type" title="@type">
                     <img src="@item.GetIconUrl()" alt="@type" width="24" height="24" />
@@ -102,11 +102,25 @@ else {
     private void RemoveItem(IGameItemEntry item)
     {
         Inventory.Items.Remove(item);
+        RefreshItems();
     }
 
-    private string SearchTerm;
-    private IEnumerable<IGameItemEntry> Items => Inventory.Items
-        .OrderByDescending(i => CalculateScore(i)).ThenBy(i => i.Index);
+    private string _searchTerm;
+    private string SearchTerm
+    {
+        get => _searchTerm;
+        set {
+            _searchTerm = value;
+            RefreshItems();
+        }
+    }
+
+    private IGameItemEntry[] _orderedItems;
+    private IEnumerable<IGameItemEntry> Items => _orderedItems ??= Inventory.Items
+        .OrderByDescending(CalculateScore).ThenBy(i => i.Index).ToArray();
+
+    protected override void OnParametersSet() => RefreshItems();
+    private void RefreshItems() => _orderedItems = null;
 
     private void CopyBlueprintIdentifier(IGameItemEntry i)
     {
@@ -132,8 +146,4 @@ else {
         return s;
     }
 
-    private void Duplicate(IGameItemEntry item)
-    {
-        Inventory.Items.Duplicate(item);
-    }
 }

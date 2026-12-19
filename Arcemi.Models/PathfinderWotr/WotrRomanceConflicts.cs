@@ -45,7 +45,7 @@ namespace Arcemi.Models.PathfinderWotr
                 $"Active companions — {string.Join(", ", OtherRomances)}. " +
                 (from == 1 ? $"Restore RomanceCount to {to} to allow the confrontation again."
                     : $"Set RomanceCount from {from} to 1 to prevent the Act 5 confrontation from starting. No romance is removed.") +
-                " Experimental. Save a separate copy. Later changes can recalculate the count. Galfrey checks romances separately.",
+                " Experimental. Later changes can recalculate the count. Galfrey checks romances separately.",
                 Warning, Action(from == 1 ? "Restore companion count" : "Suppress jealousy", () => {
                     var current = Refresh();
                     if (current.CanSetCount(from, to)) {
@@ -78,7 +78,7 @@ namespace Arcemi.Models.PathfinderWotr
                         var current = Refresh();
                         if (current.CanCancelEvening) {
                             string id = current._ids["GalfreyDrunk"];
-                            _etudes.Remove(current._states[id].Single(), current._facts[id].Single());
+                            _etudes.Remove(current._states[id].Single(), current._facts[id].Single(), fromGuide: true);
                         }
                     }, () => Refresh().CanCancelEvening)));
                 return;
@@ -88,12 +88,12 @@ namespace Arcemi.Models.PathfinderWotr
             }
             if (!CanQueueEvening) {
                 if (OtherRomances.Any(n => n != "Ulbrig")) {
-                    content.Add(Object("Multiple romances · Spoilers", [Message("In Act 5, ask Galfrey to spend time alone. If she declines because of another romance, finish the dialogue and make a separate save in Drezen. Reopen that save here to check for the private evening option.")], isCollapsable: true));
+                    content.Add(Object("Multiple romances · Spoilers", [Message("In Act 5, ask Galfrey to spend time alone. If she declines because of another romance, finish the dialogue and save in Drezen. Reopen that save here to check for the private evening option.")], isCollapsable: true));
                 }
                 return;
             }
             content.Add(Recommendation("Galfrey declined because of another romance",
-                "Experimental. Queue the same tavern event as her acceptance without ending other romances. Loading can immediately move the party. Use Save As and keep your pre-event save. Later endings are not guaranteed.", Warning,
+                "Experimental. Queue the same tavern event as her acceptance without ending other romances. Loading can immediately move the party. Later endings are not guaranteed.", Warning,
                 Action("Queue private evening", () => Refresh().QueueEvening(), () => Refresh().CanQueueEvening)));
         }
 
@@ -103,14 +103,14 @@ namespace Arcemi.Models.PathfinderWotr
                 return;
             }
             string id = _ids["GalfreyDrunk"];
-            var entry = _etudes.AddEntry(id);
+            var entry = _etudes.AddEntry(id, fromGuide: true);
             EtudeFactItemModel fact = null;
             try {
-                fact = _etudes.AddFact(id, GalfreyParent);
+                fact = _etudes.AddFact(id, GalfreyParent, fromGuide: true);
                 fact.AttachTime = _player.GameTime;
             }
             catch {
-                _etudes.Remove(entry, fact);
+                _etudes.Remove(entry, fact, fromGuide: true);
                 throw;
             }
         }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Newtonsoft.Json.Linq;
 
 namespace Arcemi.Models.PathfinderWotr
@@ -9,7 +10,8 @@ namespace Arcemi.Models.PathfinderWotr
     {
         private protected readonly PlayerModel _player;
         private protected readonly IGameStateEtudes _etudes;
-        private protected readonly Dictionary<string, string> _ids = new(FallbackIds);
+        private static readonly ConditionalWeakTable<IReadOnlyList<IBlueprintMetadataEntry>, Dictionary<string, string>> CatalogIds = new();
+        private protected readonly IReadOnlyDictionary<string, string> _ids;
         private protected readonly ILookup<string, KeyValuePairModel<string>> _states;
         private protected readonly ILookup<string, EtudeFactItemModel> _facts;
         private readonly HashSet<string> _history;
@@ -19,13 +21,17 @@ namespace Arcemi.Models.PathfinderWotr
             _player = player;
             _etudes = etudes;
             var blueprints = GameDefinition.Pathfinder_WrathOfTheRighteous.Resources.Blueprints;
-            foreach (var entry in blueprints.GetEntries(WotrBlueprintProvider.Etude)) {
-                if (FallbackIds.ContainsKey(entry.Name.Original)) {
-                    _ids[entry.Name.Original] = entry.Id;
+            _ids = CatalogIds.GetValue(blueprints.GetEntries(WotrBlueprintProvider.Etude), static entries => {
+                var ids = new Dictionary<string, string>(FallbackIds);
+                foreach (var entry in entries) {
+                    if (FallbackIds.ContainsKey(entry.Name.Original)) {
+                        ids[entry.Name.Original] = entry.Id;
+                    }
                 }
-            }
-            _states = etudes.Entries.ToLookup(e => e.Key, StringComparer.OrdinalIgnoreCase);
-            _facts = etudes.Facts.ToLookup(f => f.Blueprint, StringComparer.OrdinalIgnoreCase);
+                return ids;
+            });
+            _states = etudes.EntriesById;
+            _facts = etudes.FactsById;
             var dialog = player.GetAccessor().UnderlyingObject["m_Dialog"] as JObject;
             _history = new[] { "ShownCues", "SelectedAnswers", "ShownDialogs" }
                 .SelectMany(key => (dialog?[key] as JArray)?.Values<string>() ?? Array.Empty<string>())

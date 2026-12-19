@@ -4,7 +4,10 @@ using System.Linq;
 
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
-    internal sealed record W40KDHAdvancementDefinition(string Name, int PointsPerRank, int MaximumRank, string ComponentName);
+    internal sealed record W40KDHAdvancementDefinition(string Name, int PointsPerRank, int MaximumRank, string ComponentName)
+    {
+        public string DisplayName => MaximumRank == 1 ? $"{Name} (additional)" : Name;
+    }
 
     internal static class W40KDHAdvancementCatalog
     {
@@ -38,7 +41,8 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             { "83fed3e54f9446a19138f40630ac1443", new("Tech Use", 10, 4, "$StatAdvancement$872e2347-7d6c-4613-a446-697a9c472181") },
             { "5c3fde6ac014419ba2ecb8777f41c804", new("Tenacity", 10, 4, "$StatAdvancement$6cdfe718-6b59-4cd0-bf64-f74b2af26f6d") },
             { "91f3f090b17f4cccb413cfb950379999", new("Wits", 10, 4, "$StatAdvancement$3fd29da3-fd0d-481d-a0b8-5fd6f79e77d2") },
-            { "7ebcd4987ba9414bb191e5639a464bf7", new("Lore Imperium", 10, 1, "$StatAdvancement$fb04e651-0809-40f5-b781-e78de605e16b") },
+            // LoreImperiumSkillsAdvancement targets SkillType 10 (Athletics) in this build.
+            { "7ebcd4987ba9414bb191e5639a464bf7", new("Athletics", 10, 1, "$StatAdvancement$fb04e651-0809-40f5-b781-e78de605e16b") },
             { "28bf8c1a5e904b4ebc3ce8a11689b888", new("Lore Xenos", 10, 1, "$StatAdvancement$d81f0435-0c44-42a1-b7fc-9b5e917ef7a7") },
         };
 

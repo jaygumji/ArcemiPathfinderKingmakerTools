@@ -14,28 +14,28 @@ namespace Arcemi.Models.PathfinderWotr
         private const string LichLock = "a58f792aa21a99740b0ff774109027b6";
         private const string LegendClass = "3d420403f3e7340499931324640efe96";
 
-        private sealed record MythicPath(string Name, string Selected, string Unlock, string Advice,
+        private sealed record MythicPath(string Name, string Selected, string Unlock, string Conditions,
             string Parent = null, string Conflict = null, bool Late = false);
 
         private static readonly MythicPath[] Paths = [
             new("Angel", "PlayerIsAngel", "AngelUnlocked", "Angel is a standard choice at Drezen. You can choose it regardless of your first two mythic abilities."),
             new("Demon", "PlayerIsDemon", "DemonUnlocked", "Demon is a standard choice at Drezen. Earlier dialogue choices do not commit you to it."),
             new("Trickster", "PlayerIsTrickster", Trickster,
-                "At Blackwing Library, identify the impostors with Lore (Religion) or Perception and give in to the strange instinct. The reply varies with the fire. In Act 2 this unlock can also help recruit Nurah. See Important decisions in Story guides.", "TricksterStates"),
+                "The Blackwing Library unlock depends on identifying the impostors with Lore (Religion) or Perception and acting on the strange instinct. The reply varies with the fire. In Act 2 this unlock can also help recruit Nurah. See Important decisions in Story guides.", "TricksterStates"),
             new("Aeon", "PlayerIsAeon", "PlayerAcceptedAeonEyes",
-                "Keep the power at Market Square. At the Gray Garrison use the crystal dagger to return the celestials to their rightful plane. Destroying the stone with the angels inside loses Aeon.", "AeonStates", AeonFailure),
+                "Aeon requires keeping the power at Market Square and returning the celestials to their plane with the crystal dagger at the Gray Garrison. Destroying the stone with the angels inside loses Aeon.", "AeonStates", AeonFailure),
             new("Azata", "PlayerIsAzata", "AzataAcceptedInBE",
-                "Help the Desnan adepts, sing with them at Desna’s temple and accept the invitation in Elysium. Attacking Ramien can close this path.", "AzataStates", RejectedAzata),
+                "The Azata unlock depends on helping the Desnan adepts, singing at Desna’s temple and accepting the invitation in Elysium. Attacking Ramien can close this path.", "AzataStates", RejectedAzata),
             new("Lich", "PlayerIsLich", "LichAccepted",
-                "Keep Zacharius’s wand at Leper’s Smile and return it to him in the Lost Chapel. Attacking him or refusing his request locks the path.", "LichStates"),
+                "The Lich path requires returning the wand from Leper’s Smile to Zacharius in the Lost Chapel. Attacking him or refusing his request locks the path.", "LichStates"),
             new("Gold Dragon", "PlayerIsDragon", "DragonUnlocked",
-                "Look for Terendelev’s scales and claw, show them to the Storyteller and follow the trail to her lair. Show mercy when Hal asks you to spare the cultist.", Late: true),
+                "Showing Terendelev’s scales and claw to the Storyteller leads to her lair. Sparing the cultist at Hal’s request affects the unlock.", Late: true),
             new("Swarm-That-Walks", "PlayerIsLocust", "LocustUnlocked",
-                "Decisions beginning in Act 2 affect this path. Keep the Queen out of the crusade, collect the vescavor slime at Leper’s Smile and use it at Drezen. Spare the young queen, investigate Xanthir’s research and return to the queen in Act 5.", Late: true),
+                "The path depends on the Queen’s absence from the crusade, use of the vescavor slime from Leper’s Smile at Drezen, the young queen’s survival, Xanthir’s research and the Act 5 encounter with the queen.", Late: true),
             new("Legend", "PlayerIsLegend", "LegendUnlocked",
-                "Consider giving up mythic power in Act 5. Choosing Legend and completing the quest to remove that power are separate steps.", Late: true),
+                "Choosing Legend in Act 5 and completing the quest to remove that power are separate steps.", Late: true),
             new("Devil", "PlayerIsDevil", "DevilUnlocked",
-                "Follow Aeon or Azata and pursue the devil’s offer. Your earlier dealings with the advisor affect the route.", Late: true)
+                "The devil’s offer is available on the Aeon and Azata paths. Your earlier dealings with the advisor affect the route.", Late: true)
         ];
 
         public static IGameDataObject CreateMythicPaths(PlayerModel player, IGameStateEtudes etudes,
@@ -83,7 +83,7 @@ namespace Arcemi.Models.PathfinderWotr
             bool before = BeforeChoice(levels);
             var pages = new List<IGameDataObject> {
                 Object("Overview", [
-                    Message(before ? "Choose your first path at mythic rank 3 in Drezen. Unlocks can also affect earlier dialogue. They leave the class choice to you."
+                    Message(before ? "The first path selection occurs at mythic rank 3 in Drezen. Unlocks can also affect earlier dialogue."
                         : "Initial path edits are closed. To change the first choice, load a main campaign save before selecting mythic rank 3 at Drezen."),
                     Checklist("Initial paths", Paths.Where(p => !p.Late).Select(p => PathStatus(p, chosen)).ToArray()),
                     Checklist("Later paths", Paths.Where(p => p.Late).Select(p => PathStatus(p, chosen)).ToArray()),
@@ -150,7 +150,7 @@ namespace Arcemi.Models.PathfinderWotr
                         break;
                 }
                 content.Insert(0, Checklist("Path status", rows));
-                content.Add(Message(path.Advice));
+                content.Add(Message(path.Conditions));
                 foreach (var scene in MythicChoices.Where(c => c.Path == path.Name).GroupBy(c => c.Dialog)) {
                     bool past = Seen(scene.Key) || scene.Any(c => Seen(c.Answer.Id)) || chosen || _player.Chapter > (path.Name == "Lich" ? 2 : 1);
                     var choices = scene.Where(c => !past || Seen(c.Answer.Id))
@@ -232,7 +232,7 @@ namespace Arcemi.Models.PathfinderWotr
                 && removeLock == (path.Name == "Lich" && g.Flag(LichLock) != null);
             WotrStoryGuide Refresh() => new(_player, _etudes);
             string label = $"Unlock {path.Name}";
-            content.Add(Recommendation(label, detail + "This can affect dialogue. It leaves earlier quests, NPCs and your class unchanged. Experimental. Test with Save As.",
+            content.Add(Recommendation(label, detail + "This can affect dialogue. It leaves earlier quests, NPCs and your class unchanged. Experimental.",
                 GameDataMessageType.Warning, Action(label, () => {
                     var current = Refresh();
                     if (!Allowed(current)) {
@@ -241,7 +241,7 @@ namespace Arcemi.Models.PathfinderWotr
                     current.RestoreUnlock(path);
                     if (removeConflict) {
                         string id = current._ids[path.Conflict];
-                        _etudes.Remove(current._states[id].Single(), current._facts[id].Single());
+                        _etudes.Remove(current._states[id].Single(), current._facts[id].Single(), fromGuide: true);
                     }
                     if (removeLock) {
                         _player.UnlockableFlags.Items.Remove(current.Flag(LichLock));
@@ -256,10 +256,10 @@ namespace Arcemi.Models.PathfinderWotr
                 Activate(path.Parent, path.Unlock);
             }
             else if (_facts.Contains(id)) {
-                _facts[id].Single().IsActive = true;
+                _etudes.SetFact(id, nameof(EtudeFactItemModel.IsActive), true, fromGuide: true);
             }
             else {
-                var fact = _etudes.AddFact(id, _facts[_ids[path.Parent]].Single());
+                var fact = _etudes.AddFact(id, _facts[_ids[path.Parent]].Single(), fromGuide: true);
                 fact.AttachTime = _player.GameTime;
                 fact.IsActive = true;
                 _states[id].Single().Value = EtudeStates.Started;

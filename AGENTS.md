@@ -24,6 +24,10 @@ Follow `.editorconfig`:
 
 Keep file and type names aligned (for example `WotrGameAccessor.cs` -> `WotrGameAccessor`).
 
+## Verifying Game Behavior
+- For game-specific work, inspect the installed game's .NET assemblies when available. Check the relevant state transitions and serialization code against the editor, including existing behavior in the area being changed.
+- Use blueprints to verify relationships between specific records and save copies to test persistence. Distinguish a successful save round trip from in-game behavior. Keep game binaries and decompiled sources outside the repository.
+
 ## Testing Guidelines
 Tests use xUnit (`xunit`, `Microsoft.NET.Test.Sdk`, `coverlet.collector`).
 - Name test files/classes with the `*Tests` suffix (for example `CharacterViewModelTests.cs`).

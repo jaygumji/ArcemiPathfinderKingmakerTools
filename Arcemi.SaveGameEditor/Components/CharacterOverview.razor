@@ -91,7 +91,7 @@
                 }
                 else {
                     <Help Size="ElementSize.Small">
-                        You can not increase the level, it would break the progression selections.
+                        You can lower the level here. Increasing it requires new progression choices in game.
                     </Help>
                 }
             </label>
@@ -126,30 +126,38 @@
                 </div>
             </div>
         }
-        @if (Unit.Progression.Selections.Any(item => item.IsCreation)) {
-            <AlertInfo>
-                <p>
-                    Changing the starting archetype returns the character to level 1 and keeps their experience.
-                    Changing a starter selection rolls back to before the first saved level-up choice that depended on it.
-                </p>
-                <p>
-                    Note that when changing career path (Archetype) on companions, some selections might be locked during level up and you need to select something else.
-                    You need to go to Facts > Features and change this manually afterwards or accept that some selections can't be changed.
-                </p>
-            </AlertInfo>
+        @if (Unit.Progression.Selections.Any(item => item.ShowInOverview)) {
+            @if (Unit.Progression.StartingChoiceWarning is string warning) {
+                <AlertInfo>@warning</AlertInfo>
+            }
+            else {
+                <AlertInfo>
+                    <p>
+                        Changing the starting archetype returns the character to level 1 and keeps their experience.
+                        Changing a starter selection rolls back to before the first saved level-up choice that depended on it.
+                    </p>
+                    <p>
+                        Note that when changing career path (Archetype) on companions, some selections might be locked during level up and you need to select something else.
+                        You need to go to Facts > Features and change this manually afterwards or accept that some selections can't be changed.
+                    </p>
+                </AlertInfo>
+            }
             <div class="row">
-                @foreach (var sel in Unit.Progression.Selections.Where(s => s.IsCreation)) {
+                @foreach (var sel in Unit.Progression.Selections.Where(s => s.ShowInOverview)) {
                     <div class="col-md-4" @key="sel">
                         <div class="card">
                             <div class="card-body overflow-hidden text-nowrap">
-                                <h5 class="card-title">@sel.Name</h5>
+                                <h5 class="card-title text-wrap">@sel.OverviewLabel</h5>
                                 <p class="card-text">
-                                    <select class="form-select" disabled="@sel.IsReadOnly" @bind="sel.Feature">
+                                    <select class="form-select" aria-label="@sel.Name" disabled="@sel.IsReadOnly" @bind="sel.Feature">
                                         @foreach (var option in sel.Options) {
                                             <option value="@option.Id">@option.Name</option>
                                         }
                                     </select>
                                 </p>
+                                @if (sel.EditNote is string note) {
+                                    <small class="d-block text-wrap">@note</small>
+                                }
                             </div>
                         </div>
                     </div>
@@ -157,7 +165,7 @@
             </div>
         }
         @if (Unit.Progression.Data is object) {
-            <GameData Data="@Unit.Progression.Data"></GameData>
+            <GameData Data="@Unit.Progression.Data" ActionInvoked="StateHasChanged"></GameData>
         }
     }
 

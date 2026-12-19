@@ -85,6 +85,35 @@ namespace Arcemi.Tests.W40KRT
         }
 
         [Fact]
+        public void ArgentaRepairBreaksTieAndRejectsStalePreview()
+        {
+            var state = State("3c7d79b868a04c9d8e507c3287f242cf", "91917c8933f048019097b226b2b333bf", "c490cfbd52ff43d0a594aefef723ade8");
+            var flags = state.Player.UnlockableFlags.Items;
+            var fire = flags.Add();
+            fire.Key = "2e55e436b415488babaf019256e29691";
+            fire.Value = 0;
+            var page = Pages(state, "Decisions").Single();
+            Assert.Contains("Tied", page.Properties.OfType<IGameDataMessage>().First().Text);
+            var edits = page.Properties.OfType<IGameDataRecommendation>().ToArray();
+            Assert.Equal(3, edits.Length);
+            edits.Single(e => e.Title.Contains("Fury")).Action.Invoke();
+            edits.Single(e => e.Title.Contains("Fire")).Action.Invoke();
+            Assert.Equal(0, fire.Value);
+            Assert.Equal(1, flags.Single(f => f.Key == "003d8b5812144dbf9b54689549caa09b").Value);
+            Assert.Equal("Fury leads (1)", Row(Pages(state, "Companions")[0], "Argenta").Detail);
+        }
+
+        [Fact]
+        public void RecordedArgentaAlignmentClosesCounterRepair()
+        {
+            var state = State("002d5982afc745d2abd6c3d55b1a41ac");
+            state.Player.UnlockableFlags.Items.Add().Key = "2e55e436b415488babaf019256e29691";
+            var page = Pages(state, "Decisions").Single();
+            Assert.Empty(page.Properties.OfType<IGameDataRecommendation>());
+            Assert.Contains("Fire", page.Properties.OfType<IGameDataMessage>().First().Text);
+        }
+
+        [Fact]
         public void PersonalQuestShowsHistoryWithoutAssumingRecruitment()
         {
             var state = State();

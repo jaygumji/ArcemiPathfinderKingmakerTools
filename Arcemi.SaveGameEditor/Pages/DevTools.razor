@@ -1,56 +1,68 @@
 ﻿@page "/DevTools"
 @inject IGameResourcesProvider Resources
-@inject EditorConfiguration Config;
+@inject EditorConfiguration Config
+@inject IEditFileSession Session
 
-<div class="row">
-    <div class="col-md-12">
-        <h3>Generate definitions</h3>
-    </div>
-</div>
+<h3>Dev Tools</h3>
 
-<div class="row">
-    <div class="col-md-2">
-        <button class="btn btn-info" @onclick="() => ProcureArmyUnitMappings()">
-            <span class="oi oi-play-circle"></span>
-            Army Mappings
-        </button>
-    </div>
-    @foreach (var game in Config.Instance.Games.Where(g => g.ValidateGameFolder())) {
-        <div class="col-md-2">
-            <button class="btn btn-info" @onclick="() => GenerateBlueprintTypes(game)">
-                <span class="oi oi-play-circle"></span>
-                @game.DefinitionId blueprint types
-            </button>
-        </div>
-    }
-    <div class="col-md-4">
-        <button class="btn btn-info" @onclick="() => GeneratePathfinderWotrBlueprintBackup()">
-            <span class="oi oi-play-circle"></span>
-            Pathfinder Wotr blueprint backup
-        </button>
-    </div>
-    <div class="col-md-4">
-        <button class="btn btn-info" @onclick="() => GeneratePathfinderWotrNaturalWeapons()">
-            <span class="oi oi-play-circle"></span>
-            Natural Weapons
-        </button>
-    </div>
-    <div class="col-md-4">
-        <button class="btn btn-info" @onclick="() => GeneratePathfinderKingmakerBlueprintAsync()">
-            <span class="oi oi-play-circle"></span>
-            Pathfinder Kingmaker blueprint backup
-        </button>
-    </div>
-</div>
-<div class="row">
-    <div class="col-md-12">
-        <textarea class="form-control" style="height: 400px;" @bind="Output">
-        </textarea>
-    </div>
-</div>
+<TabControl @key="Snapshot" StartIndex="@(Snapshot == null ? 1 : 0)">
+    <Tab Name="Compare Saves">
+        <Content>
+            @if (Snapshot is { } snapshot) {
+                <SaveComparisonView @key="snapshot" Snapshot="snapshot" />
+            }
+            else {
+                <p class="mt-3">@(Session.IsOpen
+                    ? "The open save does not support comparison."
+                    : "Open a supported save to compare it with another save or backup.")</p>
+            }
+        </Content>
+    </Tab>
+    <Tab Name="Generate Definitions">
+        <Content>
+            <div class="my-3">
+                <h5>Blueprint types</h5>
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var game in Config.Instance.Games.Where(g => g.ValidateGameFolder())) {
+                        <button class="btn btn-outline-primary" @onclick="() => GenerateBlueprintTypes(game)">
+                            @game.DefinitionId
+                        </button>
+                    }
+                    @if (!Config.Instance.Games.Any(g => g.ValidateGameFolder())) {
+                        <p>Configure a game folder in Settings to generate blueprint types.</p>
+                    }
+                </div>
+            </div>
+            <h5>Mappings and assets</h5>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button class="btn btn-outline-primary" @onclick="ProcureArmyUnitMappings">Army mappings</button>
+                <button class="btn btn-outline-primary" @onclick="GeneratePathfinderWotrNaturalWeapons">WotR natural weapons</button>
+            </div>
+            @OutputPanel(_definitions)
+        </Content>
+    </Tab>
+    <Tab Name="Blueprint Backups">
+        <Content>
+            <p class="mt-3">Kingmaker reads a selected archive. Wrath of the Righteous writes a backup to the application’s Dev folder.</p>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button class="btn btn-primary" @onclick="GeneratePathfinderKingmakerBlueprintAsync">Select Kingmaker archive…</button>
+                <button class="btn btn-primary" @onclick="GeneratePathfinderWotrBlueprintBackup">Create WotR backup</button>
+            </div>
+            @OutputPanel(_backup)
+        </Content>
+    </Tab>
+</TabControl>
 
-@code{
-    private string Output;
+@code {
+    private SaveSnapshot Snapshot => Session.IsOpen ? (Session.Game as IComparableSave)?.Snapshot : null;
+    private static RenderFragment OutputPanel(string output) => @<div>
+        <label class="form-label" for="dev-output">Output</label>
+        <textarea id="dev-output" class="form-control font-monospace" rows="16" spellcheck="false" readonly value="@output"></textarea>
+    </div>;
+
+    private string _definitions;
+    private string _backup;
+
     public void ProcureArmyUnitMappings()
     {
         var newArmyUnits = Resources.GetAvailableArmyUnits()
@@ -61,7 +73,7 @@
         foreach (var au in newArmyUnits) {
             b.Append("\t\t{ \"id\": \"").Append(au.Id).Append("\", \"name\": \"").Append(au.DisplayName).AppendLine("\", \"size\": \"Default\"},");
         }
-        Output = b.ToString();
+        _definitions = b.ToString();
     }
 
     private static readonly IReadOnlyDictionary<string, string> FixedNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
@@ -76,7 +88,8 @@
     public void GenerateBlueprintTypes(EditorGameConfiguration game) {
         var cheatDataFile = System.IO.Path.Combine(game.GameFolder, "Bundles", "cheatdata.json");
         if (!System.IO.File.Exists(cheatDataFile)) {
-            Output = "Could not find cheatdata.json @ " + cheatDataFile;
+            _definitions = "Could not find cheatdata.json @ " + cheatDataFile;
+            return;
         }
         string NameOf(string fn)
         {
@@ -116,7 +129,7 @@
                 b.AppendLine($"\t{{{typeName.Name}.FullName, {typeName.Name}}},");
             }
             b.AppendLine("}");
-            Output = b.ToString();
+            _definitions = b.ToString();
         }
     }
 
@@ -133,7 +146,7 @@
             using (var zip = SharpCompress.Archives.Zip.ZipArchive.OpenArchive(file, new SharpCompress.Readers.ReaderOptions())) {
                 var entry = zip.Entries.FirstOrDefault(e => e.Key.IEq("Blueprints.txt"));
                 if (entry is null) {
-                    Output = "Couldn't find entry Blueprints.txt";
+                    _backup = "Couldn't find entry Blueprints.txt";
                     return;
                 }
                 var cheatdata = new System.Text.StringBuilder().Append("{\"Entries\":[");
@@ -158,7 +171,7 @@
                         }
                     }
                     cheatdata.Append("]}");
-                    Output = errs.Length > 0 ? errs.AppendLine().ToString() + cheatdata.ToString() : cheatdata.ToString();
+                    _backup = errs.Length > 0 ? errs.AppendLine().ToString() + cheatdata.ToString() : cheatdata.ToString();
                 }
             }
         }
@@ -167,6 +180,10 @@
     private async Task GeneratePathfinderWotrBlueprintBackup()
     {
         var game = Config.Instance.GetGame(GameDefinition.Pathfinder_WrathOfTheRighteous);
+        if (game?.ValidateGameFolder() != true) {
+            _backup = "Configure the Wrath of the Righteous game folder in Settings first.";
+            return;
+        }
 
         var outputFolder = await ElectronNET.API.Electron.App.GetAppPathAsync();
         outputFolder = System.IO.Path.Combine(outputFolder, "Dev", game.DefinitionId, "Assets");
@@ -176,7 +193,8 @@
 
         var cheatDataFile = System.IO.Path.Combine(game.GameFolder, "Bundles", "cheatdata.json");
         if (!System.IO.File.Exists(cheatDataFile)) {
-            Output = "Could not find cheatdata.json @ " + cheatDataFile;
+            _backup = "Could not find cheatdata.json @ " + cheatDataFile;
+            return;
         }
         var serializer = new Newtonsoft.Json.JsonSerializer();
         using (var stream = new System.IO.FileStream(cheatDataFile, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read))
@@ -247,16 +265,21 @@
             var targetCheatDataFile = System.IO.Path.Combine(outputBundleFolder, "cheatdata.json");
             await System.IO.File.WriteAllTextAsync(targetCheatDataFile, b.ToString());
 
-            Output = $"Data written to {outputFolder}";
+            _backup = $"Data written to {outputFolder}";
         }
     }
 
     private void GeneratePathfinderWotrNaturalWeapons()
     {
         var game = Config.Instance.GetGame(GameDefinition.Pathfinder_WrathOfTheRighteous);
+        if (game?.ValidateGameFolder() != true) {
+            _definitions = "Configure the Wrath of the Righteous game folder in Settings first.";
+            return;
+        }
         var cheatDataFile = System.IO.Path.Combine(game.GameFolder, "Bundles", "cheatdata.json");
         if (!System.IO.File.Exists(cheatDataFile)) {
-            Output = "Could not find cheatdata.json @ " + cheatDataFile;
+            _definitions = "Could not find cheatdata.json @ " + cheatDataFile;
+            return;
         }
         var serializer = new Newtonsoft.Json.JsonSerializer();
         using (var stream = new System.IO.FileStream(cheatDataFile, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read))
@@ -273,7 +296,7 @@
             foreach (var entry in cheatdata.Entries) {
                 b.Append("\"").Append(entry.Guid).AppendLine("\",");
             }
-            Output = b.ToString();
+            _definitions = b.ToString();
         }
     }
 }

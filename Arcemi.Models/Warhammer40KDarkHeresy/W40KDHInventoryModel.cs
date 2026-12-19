@@ -34,21 +34,26 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 .ToDictionary(group => group.Key, group => (IGameItemEntry)group.Single(), StringComparer.Ordinal);
             var writer = GameModelCollectionWriter<IGameItemEntry>.ReadOnly;
             if (Records is not null) {
+                var provider = resources.Blueprints as W40KDHBlueprintProvider;
                 foreach (var template in data.Items.Select(item => item.Template).OfType<W40KDHItemTemplate>()
                     .Where(template => W40KDHOwlItemWriter.Supports(types, template))
                     .GroupBy(template => template.Blueprint, StringComparer.OrdinalIgnoreCase)
                     .Select(group => group.MaxBy(template => template.Charges) with {
                         Stackable = group.Any(template => template.Stackable)
                     })) {
-                    _templates.TryAdd(template.Blueprint, template);
+                    var rules = provider?.ItemRules(template.Blueprint);
+                    _templates.TryAdd(template.Blueprint, rules == null ? template : template with {
+                        Stackable = data.ForceStackable || rules.Stackable,
+                        Charges = rules.Charges
+                    });
                 }
-                var addable = (resources.Blueprints as W40KDHBlueprintProvider)?.AddableItems ?? Array.Empty<BlueprintMetadataEntry>();
+                var addable = provider?.AddableItems ?? Array.Empty<BlueprintMetadataEntry>();
                 foreach (var metadata in addable) {
                     var blueprintType = W40KDHBlueprintProvider.GetRuntimeType(metadata);
                     var itemType = W40KDHOwlItemWriter.GetItemType(blueprintType);
-                    // Match Rogue Trader's default when this save has no observed charge count.
-                    var charges = itemType == W40KDHOwlItemWriter.UsableItemType ? 1 : 0;
-                    var template = new W40KDHItemTemplate(metadata.Guid, blueprintType, itemType, charges, data.ForceStackable);
+                    var rules = provider.ItemRules(metadata.Guid);
+                    var template = new W40KDHItemTemplate(metadata.Guid, blueprintType, itemType, rules?.Charges ?? 0,
+                        data.ForceStackable || rules?.Stackable == true);
                     if (W40KDHOwlItemWriter.Supports(types, template)) _templates.TryAdd(metadata.Guid, template);
                 }
                 if (_templates.Count > 0 || _items.Any(CanRemove)) {
@@ -166,8 +171,10 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
 
             return data.Items.Select((item, index) => {
-                var stackable = data.ForceStackable || stackedBlueprints.Contains(item.Blueprint);
-                var chargeable = item.Charges.HasValue && (item.Charges > 0 || chargedBlueprints.Contains(item.Blueprint));
+                var rules = (resources.Blueprints as W40KDHBlueprintProvider)?.ItemRules(item.Blueprint);
+                var stackable = data.ForceStackable || (rules?.Stackable ?? stackedBlueprints.Contains(item.Blueprint));
+                var chargeable = item.Charges.HasValue && (rules != null ? rules.Charges > 0
+                    : item.Charges > 0 || chargedBlueprints.Contains(item.Blueprint));
                 var canEditQuantity = writable && stackable && item.Count > 0
                     && item.CountOffset is int countOffset && !sharedOffsets.Contains(countOffset);
                 var canEditCharges = writable && chargeable && item.Count > 0 && item.Charges >= 0

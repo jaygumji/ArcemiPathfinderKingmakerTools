@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
-    internal sealed record OwlNameField(OwlFieldRange Name, OwlFieldRange Container, OwlFieldRange Parts);
+    internal sealed record OwlPartField(OwlFieldRange Field, OwlFieldRange Container, OwlFieldRange Parts, OwlFieldRange Nested = null);
 
     internal sealed class W40KDHUnitName
     {
@@ -40,18 +41,35 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public static byte[] Write(byte[] source, OwlFieldRange scene,
             IEnumerable<(W40KDHParsedUnitStats Unit, W40KDHUnitName Name)> names)
         {
-            var edits = new List<(int Start, int End, byte[] Value)>();
-            var sceneGrowth = 0;
+            var replacements = new List<(OwlPartField Field, byte[] Value)>();
             foreach (var (unit, name) in names) {
                 var field = unit.NameField;
-                if (!source.AsSpan(field.Name.PayloadOffset, field.Name.Length).SequenceEqual(W40KDHOwlWriter.EncodeString(unit.CustomName))) {
+                if (!source.AsSpan(field.Field.PayloadOffset, field.Field.Length).SequenceEqual(W40KDHOwlWriter.EncodeString(unit.CustomName))) {
                     throw new InvalidDataException("The OWL name field differs from the saved name.");
                 }
-                var payload = W40KDHOwlWriter.EncodeString(name.CustomName);
-                var growth = UpdateLength(field.Name, payload.Length - field.Name.Length);
-                edits.Add((field.Name.PayloadOffset, field.Name.End, payload));
-                growth = UpdateLength(field.Container, growth);
-                sceneGrowth = checked(sceneGrowth + UpdateLength(field.Parts, growth));
+                replacements.Add((field, W40KDHOwlWriter.EncodeString(name.CustomName)));
+            }
+            return WriteFields(source, scene, replacements);
+        }
+
+        internal static byte[] WriteFields(byte[] source, OwlFieldRange scene,
+            IEnumerable<(OwlPartField Field, byte[] Value)> replacements)
+        {
+            var edits = new List<(int Start, int End, byte[] Value)>();
+            int sceneGrowth = 0;
+            foreach (var group in replacements.GroupBy(change => (change.Field.Container, change.Field.Parts))) {
+                int growth = 0;
+                foreach (var nested in group.GroupBy(change => change.Field.Nested)) {
+                    int delta = 0;
+                    foreach (var (location, payload) in nested) {
+                        var field = location.Field;
+                        delta = checked(delta + UpdateLength(field, payload.Length - field.Length));
+                        edits.Add((field.PayloadOffset, field.End, payload));
+                    }
+                    growth = checked(growth + (nested.Key == null ? delta : UpdateLength(nested.Key, delta)));
+                }
+                growth = UpdateLength(group.Key.Container, growth);
+                sceneGrowth = checked(sceneGrowth + UpdateLength(group.Key.Parts, growth));
             }
             UpdateLength(scene, sceneGrowth);
 

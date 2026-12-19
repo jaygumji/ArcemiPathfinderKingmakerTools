@@ -1,0 +1,1310 @@
+[
+    {
+        "Name": "Phylactery of Stevanius the Rotten",
+        "SourceName": "Broken Phylactery of Stevanius the Rotten",
+        "Act": 3,
+        "Source": "fac7d089aa075064eb413171af689cdd",
+        "Etude": "d45770ee3aa5480a8b3bb1bc06d100dd",
+        "ReforgeProject": "66d8bc1a484e4d30aeeb3ba04e3cba5d",
+        "ReforgeEvent": "77ddef4f5dc84ba89ead788ed93838c7",
+        "EnchantEvent": "4687d49f00e340959b64845f2ae87e5a",
+        "Forms": [
+            {
+                "Name": "Ring",
+                "Selection": 0,
+                "Project": "4f6f6090e77d4ad0bcd8cb83ad997f91",
+                "Intermediate": "71a2e8d978921184199c8d9ecd9e34be",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "e99cdec7b56a0b4448e88d5326fe7921",
+                        "Name": "Bane of Flesh",
+                        "ChoiceKey": "e30bb0c3-f331-4d4c-a077-b02f559c037b",
+                        "DescriptionKey": "53b9d7a4-d33b-4279-a123-4f4fb855702b"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "29c12c43b02e5ad41895388d47bf4efb",
+                        "Name": "Bane of Spirit",
+                        "ChoiceKey": "c0c054c6-9a3c-464a-84c3-f19c9a834b95",
+                        "DescriptionKey": "2d13890a-f612-4652-b668-262eb8059789"
+                    }
+                ]
+            },
+            {
+                "Name": "Scythe",
+                "Selection": 1,
+                "Project": "963413f7f439414db78ba27e7e513490",
+                "Intermediate": "52a91803ab210af488efb9f3f98cfba8",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "c9d5b614aadc5ea4a8958e4df2ecda38",
+                        "Name": "Bane of Flesh",
+                        "ChoiceKey": "b3390d27-8c98-43db-874e-aa337552ff77",
+                        "DescriptionKey": "d59ccf23-acde-47c2-b05b-f0b5d3e9e260"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "37b04b03f5e49bf48b4d012e04194801",
+                        "Name": "Bane of Spirit",
+                        "ChoiceKey": "7c62e3c1-dc7a-4d03-a4ea-7973dd63b537",
+                        "DescriptionKey": "fa39fd49-2ff7-4efc-8a2f-e2a0ffb0656c"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Chillroar's Hide and Tusks",
+        "SourceName": "Chillroar's Hide and Tusks",
+        "Act": 3,
+        "Source": "f3efff74829a0be4ab8e702e194990d8",
+        "Etude": "543ab80e95874fa8afc2514bef526b96",
+        "ReforgeProject": "ba746659c1802ab4eac1bb08cb19fd2d",
+        "ReforgeEvent": "d1cd88e720d84b279af4801187c11090",
+        "EnchantEvent": "ae0a2e9c4828468ea474f492dc05bb27",
+        "Forms": [
+            {
+                "Name": "Shortspear",
+                "Selection": 0,
+                "Project": "4e76b0e517cc48e7ada904bc7e7e30bb",
+                "Intermediate": "043d0ee5a5c081f4ab09c873ca6922d0",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "e5b2c8653720368479f026b002158e17",
+                        "Name": "Coldbite",
+                        "ChoiceKey": "6616a96e-cb59-4717-aee8-fcdcb7876e65",
+                        "DescriptionKey": "57440b0c-bf66-45e0-a29e-5843d53b837e"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "e0fee8a84167be042993acc1a35761de",
+                        "Name": "Bellowing Howl",
+                        "ChoiceKey": "5d2e5215-b504-46e8-b788-2dfdd4652f25",
+                        "DescriptionKey": "e54cf406-bbec-43a0-9db7-24725d96d17d"
+                    }
+                ]
+            },
+            {
+                "Name": "Light Shield",
+                "Selection": 1,
+                "Project": "db94ee3437884ea4690547c9c3a8e8bd",
+                "Intermediate": "b864c435a805f2946a88d0ca575c1910",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "3e8133cca215cd14ab36efc71c7ec2e6",
+                        "Name": "Coldbite",
+                        "ChoiceKey": "c9abcfcb-4d87-432b-8b4d-366b189a12ae",
+                        "DescriptionKey": "51c2a5d1-c57a-4013-a26b-451c9b6750c3"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "67bf27804a830c84ca0b592c38759cfd",
+                        "Name": "Bellowing Howl",
+                        "ChoiceKey": "535d7101-755a-44be-84d1-d77342435fd5",
+                        "DescriptionKey": "ff88005a-2bb5-483e-81b6-763598662447"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Crest of the Fallen Knight",
+        "SourceName": "Crest of Mallander Linds, the Fallen Knight",
+        "Act": 3,
+        "Source": "05ae28ae5e3b0b04ebef945d58c1ccbe",
+        "Etude": "9b772742d1db4dac9cc4391f37cf18c3",
+        "ReforgeProject": "47758a4da221966468dabb8cb81c6308",
+        "ReforgeEvent": "8b59987d5f8043858dc3e1ab7b79fa18",
+        "EnchantEvent": "877bd34ddf76452da674b3f1e436a388",
+        "Forms": [
+            {
+                "Name": "Belt",
+                "Selection": 0,
+                "Project": "081e99905ba26cf42b0dbdff6e099096",
+                "Intermediate": "cede912533f2f8149ab536ee3f5f12f9",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "bf6579e0e434d0e4ea65da6bbad09645",
+                        "Name": "Mallander's Penance",
+                        "ChoiceKey": "e079d60d-eeec-4f65-a075-5c8e32cfa57b",
+                        "DescriptionKey": "e7c419ed-b068-419b-84a6-ef607123eb99"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "f21d7afb2cd9c2a408677be2059eab19",
+                        "Name": "Mallander's Insult",
+                        "ChoiceKey": "59842545-0254-4b38-ab38-8e7f65f53219",
+                        "DescriptionKey": "afa1915d-9840-47b1-a057-abfc3d933502"
+                    }
+                ]
+            },
+            {
+                "Name": "Chainmail",
+                "Selection": 1,
+                "Project": "bde56061db6047f9bd5db9ed3f97beb7",
+                "Intermediate": "47c92da3d94941e438afd613b7b7eab1",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "fde498ce6b3542042a7dbb71efe62370",
+                        "Name": "Mallander's Penance",
+                        "ChoiceKey": "9a9b975a-dee5-4b17-a1d4-e98ad8d61d34",
+                        "DescriptionKey": "09f2d8ca-3b95-4702-b857-f4d0f613fa14"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "5f367e27b872836449447bc2bb8018ab",
+                        "Name": "Mallander's Insult",
+                        "ChoiceKey": "9bd9de72-82c2-47ac-9399-ea256232caba",
+                        "DescriptionKey": "9947963a-f2f2-4b1a-b0d0-4d2bc24582bc"
+                    }
+                ]
+            },
+            {
+                "Name": "Shortsword",
+                "Selection": 2,
+                "Project": "739656c82b61413b92f8293b949420d9",
+                "Intermediate": "dbf8b8648d28c214ab86db81e791e118",
+                "Outcomes": [
+                    {
+                        "Selection": 4,
+                        "Item": "699d16a646c91884daddab70a42aec8a",
+                        "Name": "Mallander's Penance",
+                        "ChoiceKey": "773d65fa-a668-4d33-bb03-7a474a0d8d76",
+                        "DescriptionKey": "f9420d49-606a-4731-a2a2-be6638cb00c0"
+                    },
+                    {
+                        "Selection": 5,
+                        "Item": "0b650c5561c1a5644806a0317d694ca4",
+                        "Name": "Mallander's Insult",
+                        "ChoiceKey": "1e6c99e6-dda4-429b-8bb8-ed088185e8e5",
+                        "DescriptionKey": "eada6ff1-4da4-4de5-b932-7250a18246ca"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Soulshear",
+        "SourceName": "Soulshear",
+        "Act": 3,
+        "Source": "3e55085dbfd139c438b9dfb12427adec",
+        "Etude": "baad4782f8c242dfa4331ac3e98171f7",
+        "ReforgeProject": null,
+        "ReforgeEvent": null,
+        "EnchantEvent": "bcb0338e0e3441fc83c77491f1e006e0",
+        "Forms": [
+            {
+                "Name": "Glaive",
+                "Selection": null,
+                "Project": "c8e7dbe92a56daa408f8887338499de9",
+                "Intermediate": null,
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "dcad4ba70ad5fcd4c814c7978eaf67bd",
+                        "Name": "Soulshear",
+                        "ChoiceKey": "6aa087f9-aac7-42db-9e25-bd9616fb9439",
+                        "DescriptionKey": "ae57f556-7af4-4306-99f5-ea863330de40"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "3e55085dbfd139c438b9dfb12427adec",
+                        "Name": "Soulshear",
+                        "ChoiceKey": "5f63e6f3-1d9b-4986-8746-4233f3e32ea6",
+                        "DescriptionKey": "8a21a6da-d3df-4d9a-9fd4-8f4671231800"
+                    },
+                    {
+                        "Selection": 2,
+                        "Item": "31ec8f4002c14a3409779e66d3664898",
+                        "Name": "Soulshear",
+                        "ChoiceKey": "079d987d-4915-44d7-9ba2-a56190e1ef4d",
+                        "DescriptionKey": "f36ceac4-02c5-4ca1-9be1-ebe3971ea9e2"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Unholy Symbol of Rovagug",
+        "SourceName": "Pieces of the Unholy Symbol of Rovagug",
+        "Act": 3,
+        "Source": "2e63815dc6cda1d4bb3784525f5bbbd5",
+        "Etude": "3c48125d4f1040b7945688300dc33da6",
+        "ReforgeProject": "7134798e182ca834385ce2768e1e2e21",
+        "ReforgeEvent": "e90dc6bf9f454a2c9879a1cb6b314fc8",
+        "EnchantEvent": "74bb24a25d334015adac8ff884916111",
+        "Forms": [
+            {
+                "Name": "Handaxe",
+                "Selection": 0,
+                "Project": "ebf6edc8c7a3462b8f597e5ded4096e3",
+                "Intermediate": "1b1374681e368b44fb039e02849fe464",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "87f84ad210f27264fa7b7465e43e0348",
+                        "Name": "Executioner of Evil",
+                        "ChoiceKey": "b5fe96a8-23e2-4b73-8dc4-fbcb19f547fb",
+                        "DescriptionKey": "adc998ea-c62a-40e4-909e-72bce39ec2bd"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "38f5bd76f3cf1a448971a33c83d78f84",
+                        "Name": "Scorpion's Kiss",
+                        "ChoiceKey": "cb019e4b-9168-43c2-847f-9a5b7382b3c0",
+                        "DescriptionKey": "ac93f922-8ac3-4935-a724-a1eb08a88985"
+                    },
+                    {
+                        "Selection": 2,
+                        "Item": "499ed99cf350dba4aa6785cb6346f5b6",
+                        "Name": "Grave Singer",
+                        "ChoiceKey": "bfdba436-2b32-41fe-a5cd-a6747749d765",
+                        "DescriptionKey": "6a2f5254-6208-439e-86c7-17e93f662d62"
+                    }
+                ]
+            },
+            {
+                "Name": "Battleaxe",
+                "Selection": 1,
+                "Project": "7c36c27f87afe944f8836959b699aa7f",
+                "Intermediate": "e181343abec8b774aa48ef81bb329e62",
+                "Outcomes": [
+                    {
+                        "Selection": 3,
+                        "Item": "8fa0e2f75519e36429b045c19f56d43c",
+                        "Name": "Executioner of Evil",
+                        "ChoiceKey": "ca074389-8bb1-481d-a7f5-729c4b5536b0",
+                        "DescriptionKey": "adc998ea-c62a-40e4-909e-72bce39ec2bd"
+                    },
+                    {
+                        "Selection": 4,
+                        "Item": "c8cbabf8272ab574ca158fd46ebb6899",
+                        "Name": "Scorpion's Kiss",
+                        "ChoiceKey": "e0c3cca8-ce19-46bd-b545-8b0a1bb798fa",
+                        "DescriptionKey": "ac93f922-8ac3-4935-a724-a1eb08a88985"
+                    },
+                    {
+                        "Selection": 5,
+                        "Item": "7e4c2f4f0db6d644590b610458d9dde7",
+                        "Name": "Grave Singer",
+                        "ChoiceKey": "383ec58e-6530-49ba-80b1-6300c6e71b58",
+                        "DescriptionKey": "6a2f5254-6208-439e-86c7-17e93f662d62"
+                    }
+                ]
+            },
+            {
+                "Name": "Greataxe",
+                "Selection": 2,
+                "Project": "e3575b4fce784c9ab9b0a43e653f121b",
+                "Intermediate": "07fbd14c6923c2a43b1c6efdd17cefa1",
+                "Outcomes": [
+                    {
+                        "Selection": 6,
+                        "Item": "0a002cb050a084a4da9d2c83ecb62847",
+                        "Name": "Executioner of Evil",
+                        "ChoiceKey": "2e3a6794-0e14-450b-9f89-f1e0994ee033",
+                        "DescriptionKey": "adc998ea-c62a-40e4-909e-72bce39ec2bd"
+                    },
+                    {
+                        "Selection": 7,
+                        "Item": "a4fa987324d150547abd8a85b508c129",
+                        "Name": "Scorpion's Kiss",
+                        "ChoiceKey": "dc6bf799-bbe3-4014-b555-d2a7cde389e8",
+                        "DescriptionKey": "ac93f922-8ac3-4935-a724-a1eb08a88985"
+                    },
+                    {
+                        "Selection": 8,
+                        "Item": "5c40d8d5ba41d7c4799ad622b431b1bc",
+                        "Name": "Grave Singer",
+                        "ChoiceKey": "2c3a3b3d-d4a6-48a2-9b28-0d1fef5bbad4",
+                        "DescriptionKey": "6a2f5254-6208-439e-86c7-17e93f662d62"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Altar of the First Retriever",
+        "SourceName": "Altar of the First Retrievers",
+        "Act": 3,
+        "Source": "8f99a446661fba24ca882c491e5b218f",
+        "Etude": "67b431062b6c41a79c598d44b2cb6252",
+        "ReforgeProject": "2b4b794b56a6b524bbd8ea438faa3e9b",
+        "ReforgeEvent": "47ee9fa9b061449e97e6e4c8ca466841",
+        "EnchantEvent": "9349c2f244244c0dba549d53949f56da",
+        "Forms": [
+            {
+                "Name": "Padded Armor",
+                "Selection": 0,
+                "Project": "05c712a86e3e410f9487f8a707b1b3fa",
+                "Intermediate": "bda6ef9aa48b89342b6d60ce6ff63682",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "1bebcd1de0b92db4d894713280289d5e",
+                        "Name": "Zon-Kuthon's Suffocating Caress",
+                        "ChoiceKey": "47ffde2d-bb09-40b2-94bd-1583f627a830",
+                        "DescriptionKey": "65819084-feef-4265-8910-205419367b0c"
+                    },
+                    {
+                        "Selection": 2,
+                        "Item": "a201976226dcfe34abda0e04c6b6b29b",
+                        "Name": "Web Strider",
+                        "ChoiceKey": "b38c7fa9-d724-4807-b61c-a9d96fe65b73",
+                        "DescriptionKey": "355b029f-9dcd-471b-99af-8f52f79e249c"
+                    },
+                    {
+                        "Selection": 4,
+                        "Item": "6ca286a34cec62040b165974570d38cf",
+                        "Name": "Shroud of the Eternal Hunger",
+                        "ChoiceKey": "230dbc90-0eab-4227-8c47-b373388aa18f",
+                        "DescriptionKey": "158b834a-783b-46fd-8c2a-16ae3ab22556"
+                    }
+                ]
+            },
+            {
+                "Name": "Shirt",
+                "Selection": 1,
+                "Project": "80dc48a797b6fc240bdb651d4ef20f6b",
+                "Intermediate": "ae4118a79f5154543adb9c4b59e7b6de",
+                "Outcomes": [
+                    {
+                        "Selection": 1,
+                        "Item": "7393c642e36be6e488ddd7eb7ca30a31",
+                        "Name": "Zon-Kuthon's Suffocating Caress",
+                        "ChoiceKey": "56e7565a-f290-458c-afff-1e7913141fff",
+                        "DescriptionKey": "e39dff24-d3c7-4a36-b8c1-e1a736fee4fd"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "8ac08cece7840174a80407516fdff043",
+                        "Name": "Web Strider",
+                        "ChoiceKey": "eba42fec-f7bb-4b0f-b279-d9b6024b67b4",
+                        "DescriptionKey": "67a567b7-3894-4e9a-8570-7db22c73082a"
+                    },
+                    {
+                        "Selection": 5,
+                        "Item": "c3311fb9253b3b94bb640961a189910b",
+                        "Name": "Shroud of the Eternal Hunger",
+                        "ChoiceKey": "44904436-d5f1-461a-b05b-ef5869cbf8e1",
+                        "DescriptionKey": "e2df2cce-356b-47f9-9505-ac7dd215dd34"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Branch of the Last Ash",
+        "SourceName": "Ancient Map of Sarkoris",
+        "Act": 3,
+        "Source": "477c6ffd1a5ef904cac55b4914c5d5ec",
+        "Etude": "af825206dd3f4216b88b29eaa00b550b",
+        "ReforgeProject": "88b7854fee91e41418b117f20393ff6e",
+        "ReforgeEvent": "3dddb1a945de475dae0cbd9171635676",
+        "EnchantEvent": "64b0cf34a40b4598b0f12ae9722ace08",
+        "Forms": [
+            {
+                "Name": "Bardiche",
+                "Selection": 0,
+                "Project": "c0525c250fdfcb84e95d92d88305fc1b",
+                "Intermediate": "b6f13e910327412429ee45a4f350b611",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "559088bb334d8d141ba00b2268115d95",
+                        "Name": "Finger of the Heiress",
+                        "ChoiceKey": "fbeb0b4f-d547-4064-a13d-855bd6d7d5fa",
+                        "DescriptionKey": "a49f4780-f313-42ca-b315-9f247f11e3b1"
+                    },
+                    {
+                        "Selection": 2,
+                        "Item": "764e3e64021900f4fb014e6630a8e775",
+                        "Name": "Death's Consonant",
+                        "ChoiceKey": "565b9a25-44c1-4c8b-a77b-786f328771ab",
+                        "DescriptionKey": "b6cd0966-3c9d-413d-9738-3b0076349c3a"
+                    },
+                    {
+                        "Selection": 4,
+                        "Item": "68cfee28137f0794d914abb1ab4c03dd",
+                        "Name": "Dead Bough",
+                        "ChoiceKey": "5f4ead9b-1a55-458a-82dc-1a817ca7f86a",
+                        "DescriptionKey": "71decec1-a49d-4627-a35c-60f99a71464e"
+                    }
+                ]
+            },
+            {
+                "Name": "Heavy Pick",
+                "Selection": 1,
+                "Project": "6d2387638c464b4aa11307e3f3dfab1c",
+                "Intermediate": "ad204338079ca864ba7b28ee9b84fb77",
+                "Outcomes": [
+                    {
+                        "Selection": 1,
+                        "Item": "934941fdd98438c41a50675e447910a6",
+                        "Name": "Finger of the Heiress",
+                        "ChoiceKey": "82a6fd77-94e6-4a68-9cc5-d73f05ba0138",
+                        "DescriptionKey": "a49f4780-f313-42ca-b315-9f247f11e3b1"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "bd579ca12da96334b92894c8c0d19595",
+                        "Name": "Death's Consonant",
+                        "ChoiceKey": "dda7459c-60b2-450a-9606-708e0f98a247",
+                        "DescriptionKey": "b6cd0966-3c9d-413d-9738-3b0076349c3a"
+                    },
+                    {
+                        "Selection": 5,
+                        "Item": "f646018df65ce1a4d9b4646706740bed",
+                        "Name": "Dead Bough",
+                        "ChoiceKey": "5203047f-81dd-4e45-911e-421e89685d7c",
+                        "DescriptionKey": "71decec1-a49d-4627-a35c-60f99a71464e"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Attractive Impulse",
+        "SourceName": "Attractive Impulse",
+        "Act": 3,
+        "Source": "e0f7aee44322c7548a59d08f8971a654",
+        "Etude": "6848cc32722d46e4be265a52bbdffb22",
+        "ReforgeProject": "3b4b2c6077fab6741b63b55a274bf18c",
+        "ReforgeEvent": "e9a26630c99447078fbf7c163195123c",
+        "EnchantEvent": "5105928c27cc4be2b4deff8d39d92fcc",
+        "Forms": [
+            {
+                "Name": "Gloves",
+                "Selection": 0,
+                "Project": "a2fc75b8b1ddf994eb851ed648e5f1ff",
+                "Intermediate": "848293f7f18c1f346ae65e5e1920b101",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "4ed720cb649b9874b8a0f509c8741dc1",
+                        "Name": "Passion's Sweet Poison",
+                        "ChoiceKey": "b0ee2716-6b6f-4ce5-95d0-68d0600d3472",
+                        "DescriptionKey": "8cb17171-4e6c-441a-85ab-dcdb2f211242"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "d3622c4bb0fb743409c673243921452f",
+                        "Name": "Devouring Lust",
+                        "ChoiceKey": "edefab9b-cfd8-4fd0-a3c2-6b6713ba3bea",
+                        "DescriptionKey": "44cf478a-82da-4c3b-9749-51bf8f493451"
+                    }
+                ]
+            },
+            {
+                "Name": "Light Crossbow",
+                "Selection": 1,
+                "Project": "4327acc9f2e349cda0d6c20631d7da2a",
+                "Intermediate": "b715c2a672c3435469044cea8e79c244",
+                "Outcomes": [
+                    {
+                        "Selection": 1,
+                        "Item": "2cdc803d9f3e17f4abcef6916f962c60",
+                        "Name": "Passion's Sweet Poison",
+                        "ChoiceKey": "76fff208-b20b-4c82-8b59-c83974bd8cb7",
+                        "DescriptionKey": "28ad3baf-06e5-4ee9-b902-076454d25972"
+                    },
+                    {
+                        "Selection": 4,
+                        "Item": "ddd930462aea5454bad2ba2d63e14f74",
+                        "Name": "Devouring Lust",
+                        "ChoiceKey": "b85feeec-fa3a-4d36-ac1a-05780d43107a",
+                        "DescriptionKey": "97b14f5b-5c16-427a-bd74-e35ea2eaeafb"
+                    }
+                ]
+            },
+            {
+                "Name": "Metamagic Rod",
+                "Selection": 2,
+                "Project": "3e29816c6517475799b778b6d2495818",
+                "Intermediate": "df7cfdb0808133a4d80b5c38c0823ee5",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "f7d8721eb8b44bf46a4c0b2753bab2ea",
+                        "Name": "Passion's Sweet Poison",
+                        "ChoiceKey": "b69c1877-0a9c-40c4-8ac0-349bf7c82ffb",
+                        "DescriptionKey": "cbdfa7e8-4f18-4826-bee8-8159b43f4927"
+                    },
+                    {
+                        "Selection": 5,
+                        "Item": "af6a5b599f397fb4aa36cc86dfb69272",
+                        "Name": "Devouring Lust",
+                        "ChoiceKey": "ba5c4fdc-7b6f-4aad-9afa-e141af4443ac",
+                        "DescriptionKey": "e05b6616-0b1f-422f-af91-65a6be9e5001"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Dirty Squealer",
+        "SourceName": "Dirty Squealer",
+        "Act": 3,
+        "Source": "7c8201202d12f18438f7ece9f195f1a9",
+        "Etude": "073253b35c6147e28b603e7e4cfb2ddd",
+        "ReforgeProject": "c086be0ad06c8d049a52ab89365d0178",
+        "ReforgeEvent": "4a523eb3f02641cead074bfa1c99707a",
+        "EnchantEvent": "692e9633f3454396b57d9c57db7634c1",
+        "Forms": [
+            {
+                "Name": "Amulet",
+                "Selection": 0,
+                "Project": "59be11a7556ccd34d8c51f7604be1d61",
+                "Intermediate": "dd5a21d3900ce8a4e90322e90cd9f2e3",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "268815ce58edc3a48856cf8a0f145b17",
+                        "Name": "Embrace of the Faceless",
+                        "ChoiceKey": "c0622b54-2cec-4fc7-8242-68444a8d5848",
+                        "DescriptionKey": "74967192-f3ea-4703-b49f-ef063cf8da8f"
+                    },
+                    {
+                        "Selection": 2,
+                        "Item": "1e67d8ab112c4784e8150d01bec4a5a4",
+                        "Name": "Voice of the Faceless",
+                        "ChoiceKey": "8c563a16-01e3-439d-822c-49bb60202aa5",
+                        "DescriptionKey": "2493ba4f-cfe8-4ad0-ad90-5bd474db8931"
+                    }
+                ]
+            },
+            {
+                "Name": "Belt",
+                "Selection": 1,
+                "Project": "4e6d28b887554887a7b608371c297c3c",
+                "Intermediate": "3919ef68585e5e44eb31a071cf764e38",
+                "Outcomes": [
+                    {
+                        "Selection": 1,
+                        "Item": "1cd4f9cd28dbda641bd76a058ad4c7bd",
+                        "Name": "Embrace of the Faceless",
+                        "ChoiceKey": "e5f66668-d974-42c1-9bd7-b3596ece37d2",
+                        "DescriptionKey": "7109818b-1baa-4144-b24c-8f617ab8b62a"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "c62696ace05e34b4eadd77ecc77c4e11",
+                        "Name": "Voice of the Faceless",
+                        "ChoiceKey": "e0b44c3a-4c8c-4d4e-8450-a5c90cf34228",
+                        "DescriptionKey": "b4e2918b-446b-4669-a1f8-612765b1e5af"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Wicked Dope",
+        "SourceName": "Wicked Dope",
+        "Act": 3,
+        "Source": "04585673080e6b34584bdca2893bdea2",
+        "Etude": "a50d2e993d0f4a0d9b866198c5773b98",
+        "ReforgeProject": "8851c5c34b294d046a34b2f1328d2379",
+        "ReforgeEvent": "250753a507a6468db9e6628974dcbb29",
+        "EnchantEvent": "5d2cf1286b6b40728533811cf3984b33",
+        "Forms": [
+            {
+                "Name": "Banded Mail",
+                "Selection": 0,
+                "Project": "a0976a1c6d70e7f40bd616850bedb3b7",
+                "Intermediate": "99824137cf75c7e4f99a64e2581b5f7b",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "80d23345b57ffac478ca7e33be545a7e",
+                        "Name": "Indomitable Life",
+                        "ChoiceKey": "cb7de84e-c0a3-4a8f-af59-9a947b25e8af",
+                        "DescriptionKey": "e6b3c3c5-d9bf-4cbe-8da9-1c602059ec9d"
+                    },
+                    {
+                        "Selection": 2,
+                        "Item": "5c6c9d14b7b88394b9d93aefa56412c2",
+                        "Name": "Plague of Madness",
+                        "ChoiceKey": "49a6f6fa-5702-4c7c-9350-273621cec206",
+                        "DescriptionKey": "8e08b546-454a-4669-a099-e947a3022845"
+                    }
+                ]
+            },
+            {
+                "Name": "Quarterstaff",
+                "Selection": 1,
+                "Project": "74f22bed1b8b4324ae47f69dffaa0efa",
+                "Intermediate": "0278b1c313d0df14b964bb745286639c",
+                "Outcomes": [
+                    {
+                        "Selection": 1,
+                        "Item": "052fc0b447f7a90448f322a2db0a2a03",
+                        "Name": "Indomitable Life",
+                        "ChoiceKey": "a672973a-8e7f-4437-9fb1-94a698813c2c",
+                        "DescriptionKey": "4ce4a755-669c-4821-b09b-b96d98ab39c3"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "39755c2bcd870e1499825a4eb8b5abf8",
+                        "Name": "Plague of Madness",
+                        "ChoiceKey": "e499c46f-10ba-420d-8991-aab1c99e5efc",
+                        "DescriptionKey": "f52c977c-c8b9-4385-8f26-adbbce545c74"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Voracious Jumble",
+        "SourceName": "Voracious Jumble",
+        "Act": 3,
+        "Source": "cf5b7d1ae73482a4eb8a1aafed977773",
+        "Etude": "d15ccfad7a534c1db742fd16b2e1ed28",
+        "ReforgeProject": "8ed7a2977b9abe148bcf9cd75d4c3b53",
+        "ReforgeEvent": "644039975ced4ffd9eb58c6a5e9b0e69",
+        "EnchantEvent": "00d5d02503a84e55a220958ae0c02712",
+        "Forms": [
+            {
+                "Name": "Club",
+                "Selection": 0,
+                "Project": "5af04da4a4b90c448b56c92d2f5c828e",
+                "Intermediate": "929a1caf4bae19a44b43e75979250e3f",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "54a610357a883654c9046156de001abe",
+                        "Name": "Craving Maw",
+                        "ChoiceKey": "ca9b4dba-e877-4e0e-8d54-27e05d32c41d",
+                        "DescriptionKey": "f670d84f-7f6b-4b2c-83be-852e9de835dd"
+                    },
+                    {
+                        "Selection": 2,
+                        "Item": "d1e0a9aaa73c14a459d5647cb3f23fe7",
+                        "Name": "Unslumbering Predator",
+                        "ChoiceKey": "0fc99db3-b52b-4630-a3a9-cb0b224b2468",
+                        "DescriptionKey": "8f83a536-c5eb-4f1a-ab2c-ef299a87790a"
+                    },
+                    {
+                        "Selection": 4,
+                        "Item": "caea1a7db9a06fe42955c2baab2f2fcd",
+                        "Name": "Unending Distortion",
+                        "ChoiceKey": "3d1fc95a-68b7-46a0-9e83-42adb8286c51",
+                        "DescriptionKey": "209b17f4-bda0-4c37-8bf5-df487181d263"
+                    }
+                ]
+            },
+            {
+                "Name": "Flail",
+                "Selection": 1,
+                "Project": "227813fea39e49aabb688e76ff536da6",
+                "Intermediate": "48e7c93c49d9c3045b94a28296dbb8b4",
+                "Outcomes": [
+                    {
+                        "Selection": 1,
+                        "Item": "472ac0ac346ea604a8207372710af1d7",
+                        "Name": "Craving Maw",
+                        "ChoiceKey": "58472d83-31d4-4d08-ab69-4f4224423965",
+                        "DescriptionKey": "f670d84f-7f6b-4b2c-83be-852e9de835dd"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "a66a16d09f160394ea3145996599e57b",
+                        "Name": "Unslumbering Predator",
+                        "ChoiceKey": "68d8a127-90ee-4277-a834-b47f2d881b2c",
+                        "DescriptionKey": "8f83a536-c5eb-4f1a-ab2c-ef299a87790a"
+                    },
+                    {
+                        "Selection": 5,
+                        "Item": "943b418e0d219294aacaf19989adb446",
+                        "Name": "Unending Distortion",
+                        "ChoiceKey": "339971c8-8da3-4e0b-a4c8-9e577f328cdc",
+                        "DescriptionKey": "209b17f4-bda0-4c37-8bf5-df487181d263"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Faultless Daybreak",
+        "SourceName": "Faultless Daybreak",
+        "Act": 3,
+        "Source": "8c73972953a98524787e93ca556f2eab",
+        "Etude": "42b5a910eaea4a15b0719cae01b7dd4a",
+        "ReforgeProject": "a8de25c885cb7a2438a16d9924d4c069",
+        "ReforgeEvent": "d27895794b2d48888a3af9db0f96155e",
+        "EnchantEvent": "0d9b88d0f81c4e37b4cde1bfba431f1a",
+        "Forms": [
+            {
+                "Name": "Heavy Flail",
+                "Selection": 0,
+                "Project": "1311bd5957f25f74bbfb4e1cb75b34eb",
+                "Intermediate": "58b9bda7ab2d42a4ab715c61670987b5",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "6638256bc200ec64383ebbecd69f5787",
+                        "Name": "Triumphant Noontide",
+                        "ChoiceKey": "ae1bad72-9cae-4e2e-915b-b673b211b1af",
+                        "DescriptionKey": "2df5ba33-45f0-4799-95e1-8db8e4a084d2"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "85e44d5153e14fc45ac52bf3228fa1b7",
+                        "Name": "Sanguineous Sundown",
+                        "ChoiceKey": "880f0b9a-c419-42ac-9af0-fab46c2fe512",
+                        "DescriptionKey": "a37967f4-01c5-4e35-a2bd-89a38fe6a7a5"
+                    }
+                ]
+            },
+            {
+                "Name": "Light Shield",
+                "Selection": 1,
+                "Project": "f4ca08505e1f467a860b6b27e13794b9",
+                "Intermediate": "066c1b19e51888d429a5d0fa6c765ed2",
+                "Outcomes": [
+                    {
+                        "Selection": 1,
+                        "Item": "6dc409a42e157dc46b56f5ec651953f8",
+                        "Name": "Triumphant Noontide",
+                        "ChoiceKey": "2ffd660c-ac37-4e72-be63-651e1ab01eb3",
+                        "DescriptionKey": "416c09fc-b4f1-4523-8ff9-47749c255526"
+                    },
+                    {
+                        "Selection": 4,
+                        "Item": "eec102a79c0fc0547a5da5a01d45cac7",
+                        "Name": "Blinding Light",
+                        "ChoiceKey": "18994850-bf2a-4acd-8df9-57e1d63b9d88",
+                        "DescriptionKey": "05a764d3-bed0-4aee-8501-acfccb7e9f90"
+                    }
+                ]
+            },
+            {
+                "Name": "Scale Mail",
+                "Selection": 2,
+                "Project": "8f2e7c465e3c4ac8aa4c0b46ccad13fd",
+                "Intermediate": "6f0d9ebc69ac9f24bbb128b931a706a9",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "9bc71131768976b49bad5473a019580f",
+                        "Name": "Triumphant Noontide",
+                        "ChoiceKey": "6efbca4f-98c9-452f-b7ca-a9aafd22035d",
+                        "DescriptionKey": "b8f31ad5-3c43-4bc0-89e8-3acf0449c054"
+                    },
+                    {
+                        "Selection": 5,
+                        "Item": "a0cde64ee1853da499c9a863091754b4",
+                        "Name": "Sanguineous Sundown",
+                        "ChoiceKey": "cfe02227-46dc-4537-bc18-cd998587ba73",
+                        "DescriptionKey": "7e08da00-7922-4479-83c9-b388f88bc3ec"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Stone of Ghostly Pathways",
+        "SourceName": "Stone of Ghostly Pathways",
+        "Act": 3,
+        "Source": "14cd10f130de35940bff8f2c79607894",
+        "Etude": "443d511e2c324adca1a30e01e0a21c50",
+        "ReforgeProject": "a924d1bad45b8b84499cb92510faa1a8",
+        "ReforgeEvent": "76dbd697439549d8a8bf49428533fe15",
+        "EnchantEvent": "ea5d532542ff4ecb9ef0eb2346d9c41a",
+        "Forms": [
+            {
+                "Name": "Headband",
+                "Selection": 0,
+                "Project": "bb21f017c967c4f46abd8e93c3220d65",
+                "Intermediate": "34a3a092b7a90d5429898baeb78b29ed",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "37f12d7427858f5428f4143402b81279",
+                        "Name": "Ancestral Retribution",
+                        "ChoiceKey": "b980446b-aa3c-4762-8417-971e2765f088",
+                        "DescriptionKey": "de711e47-e8fb-4d3c-b941-77e6c50ec4ef"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "0ee3539546ad9d34a8d6e3f90b086efd",
+                        "Name": "Planar Navigator",
+                        "ChoiceKey": "639e437b-6af2-494e-8140-9d4cc7cb952d",
+                        "DescriptionKey": "fe7e4179-dc31-4270-bea2-905d571a7438"
+                    },
+                    {
+                        "Selection": 6,
+                        "Item": "881b1782496145a49a1d7747d2a7c11b",
+                        "Name": "Clemency of Shadows",
+                        "ChoiceKey": "15609656-da26-4b72-a1d6-e0436cd498ac",
+                        "DescriptionKey": "145dff09-4795-44f8-a99d-5992f083fbef"
+                    }
+                ]
+            },
+            {
+                "Name": "Ring",
+                "Selection": 1,
+                "Project": "b7ca3fef33eb414daff427027ffe9ae0",
+                "Intermediate": "0ede86ea36324104d92aa1ae895363db",
+                "Outcomes": [
+                    {
+                        "Selection": 1,
+                        "Item": "0603e6ed25543054c995b516ad75de51",
+                        "Name": "Ancestral Retribution",
+                        "ChoiceKey": "5ee66603-bc20-491c-bade-7af7d3f6b658",
+                        "DescriptionKey": "c40f462c-58a3-445b-924b-09bb4a2b135c"
+                    },
+                    {
+                        "Selection": 4,
+                        "Item": "031e6d000ff5b4849b84f15707a625ec",
+                        "Name": "Planar Navigator",
+                        "ChoiceKey": "9ff3c695-3b37-4442-9fd7-ac151927a19f",
+                        "DescriptionKey": "88bedc92-7d34-418f-9397-2368f8e1266d"
+                    },
+                    {
+                        "Selection": 7,
+                        "Item": "b2374fa6162e1f54c83b3f02af487a76",
+                        "Name": "Clemency of Shadows",
+                        "ChoiceKey": "5755df8b-575b-46a7-812c-11ecb46f499c",
+                        "DescriptionKey": "ff479595-dfc6-446c-b9a9-d161bf102f05"
+                    }
+                ]
+            },
+            {
+                "Name": "Sai",
+                "Selection": 2,
+                "Project": "dfe5787a18a1488ab6b95def370e6fbb",
+                "Intermediate": "f134afc1c5197b3438af71642812deec",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "8aad5b82266bbce4b8c4c952f00e1bfa",
+                        "Name": "Ancestral Retribution",
+                        "ChoiceKey": "e318a9ae-d5bc-47c5-abbc-5f50ad6a5c68",
+                        "DescriptionKey": "cd20396b-cb95-41aa-a29d-fc996ee7b9ad"
+                    },
+                    {
+                        "Selection": 5,
+                        "Item": "cc23cd7701fbbc3469d37ab544dbc027",
+                        "Name": "Planar Navigator",
+                        "ChoiceKey": "ed78ed98-100d-44d5-9931-72b63008886d",
+                        "DescriptionKey": "07fd22ea-2bf3-445f-821f-647520ae4052"
+                    },
+                    {
+                        "Selection": 8,
+                        "Item": "829aba5a56615aa4ab12a7528833f8d0",
+                        "Name": "Clemency of Shadows",
+                        "ChoiceKey": "83e88890-61b9-4e92-977e-2c4fbbe99f87",
+                        "DescriptionKey": "8f1cbd71-8c06-427b-aeed-9dd84cdaa167"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Remains of the Colorless One",
+        "SourceName": "Remains of the Colorless One",
+        "Act": 5,
+        "Source": "3b8baa165d609e241abe9d38bbeabc04",
+        "Etude": "c96cef59ff9a42e39dbe0fcc443c9892",
+        "ReforgeProject": "7c220a527d84433d9a7b01fe3e3fffba",
+        "ReforgeEvent": "da3ea5775b29466c81b06cf491045a44",
+        "EnchantEvent": "2efb9af73ad342e5a5fda741ed2cd6f3",
+        "Forms": [
+            {
+                "Name": "Quiver",
+                "Selection": 0,
+                "Project": "f2f8990c7de14a1fb71f79bc7f3564f7",
+                "Intermediate": "c1a1da0914054e65a75872e12b260323",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "61966e4661354cd4864b0a8942a50ec6",
+                        "Name": "Seal of Madness",
+                        "ChoiceKey": "497a83ad-c631-4e7c-b21d-b71c54f4d76e",
+                        "DescriptionKey": "f49ec6f5-3194-4d93-8f3f-72136649b29d"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "ac47a701c6ea4d2e95d3e6eccf51d460",
+                        "Name": "Seal of Jubilex",
+                        "ChoiceKey": "e47c0e01-32ba-4375-8b3e-2e6718cbe1ac",
+                        "DescriptionKey": "52e75a42-98ad-4d5e-b934-03a26900dbf7"
+                    }
+                ]
+            },
+            {
+                "Name": "Breastplate",
+                "Selection": 1,
+                "Project": "32cc9aeeb4cb4cdd9bd4d78878079d21",
+                "Intermediate": "43b54dbbb8af40dbaf1dc6f019d45338",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "692f4af5a7164f65afd34d2c3aa30c4d",
+                        "Name": "Seal of Madness",
+                        "ChoiceKey": "ee2ec808-0919-47b5-9bf5-10aa2e0683f1",
+                        "DescriptionKey": "aac4a3b7-3ed5-42cc-a4e7-e9c35328a834"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "d5a53604d7ad4fc2b6f6d359c5a7e5d1",
+                        "Name": "Seal of Jubilex",
+                        "ChoiceKey": "5ca2684f-7b7c-41ff-b0da-9d5818928648",
+                        "DescriptionKey": "8d3e87cb-73bb-446b-94f6-eed070e243ca"
+                    }
+                ]
+            },
+            {
+                "Name": "Goggles",
+                "Selection": 2,
+                "Project": "e8cac78c20e34d0e9d2f00415846ac32",
+                "Intermediate": "feb0918810144ff984ad1e3614404fa5",
+                "Outcomes": [
+                    {
+                        "Selection": 4,
+                        "Item": "5b2fa590883042948dcebfa162025ead",
+                        "Name": "Seal of Madness",
+                        "ChoiceKey": "0a8c74cb-fbe0-4059-b576-e41d19481b6f",
+                        "DescriptionKey": "01f4773e-6fd8-4e00-9f5f-f36afb67c098"
+                    },
+                    {
+                        "Selection": 5,
+                        "Item": "0a5bb37581c24706bda2b7d230afaa20",
+                        "Name": "Seal of Jubilex",
+                        "ChoiceKey": "74f6a4d2-5c67-428c-aad8-a92f5379b385",
+                        "DescriptionKey": "a1088dfd-cd51-4ef2-ad5d-921dae737206"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Nemarius's Burning Brand",
+        "SourceName": "Nemarius's Burning Brand",
+        "Act": 5,
+        "Source": "2c4df2364886b4644ac40d44c9fb3b3d",
+        "Etude": "5d88316634864994a4d1722c4e5e4b90",
+        "ReforgeProject": "5988cec5a4d64bbf82e318eada6a0891",
+        "ReforgeEvent": "451bad7612b54f379e838e57f9867dc8",
+        "EnchantEvent": "59f9791f9b654a4a9bd970d881b98514",
+        "Forms": [
+            {
+                "Name": "Bardiche",
+                "Selection": 0,
+                "Project": "1d5b2fc7d68f43bdb26670752c5d0745",
+                "Intermediate": "7bb054596a5b47deb902f9b015cc49cf",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "90daead03f95472dabf19140d8a877d6",
+                        "Name": "Flame's Hatred",
+                        "ChoiceKey": "f9801c4c-4412-4f3d-887f-a077d92250c4",
+                        "DescriptionKey": "bd20cc70-f3d6-4ac7-84d6-53c7c903848c"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "baea2042d7b3408992c466e443be9978",
+                        "Name": "Flame's Cleansing",
+                        "ChoiceKey": "dd7bd35e-2c28-43f3-aed2-52510663fab9",
+                        "DescriptionKey": "1caf9a37-ec8c-4ce7-a1fa-7316d0a1f563"
+                    },
+                    {
+                        "Selection": 2,
+                        "Item": "b6224ab884fd4ca992d365c097d080a0",
+                        "Name": "Flame's Will",
+                        "ChoiceKey": "b6f6bd28-b724-4dbf-af4a-21548a189614",
+                        "DescriptionKey": "5b2520cb-78dc-42e5-a60f-c06446374274"
+                    }
+                ]
+            },
+            {
+                "Name": "Sling Staff",
+                "Selection": 1,
+                "Project": "a54beb9b24a442e59de366091d1e1d2c",
+                "Intermediate": "5b895f89c9984840b6406d444b25d042",
+                "Outcomes": [
+                    {
+                        "Selection": 3,
+                        "Item": "c3a4222dc63341e5a077ac74b33dc466",
+                        "Name": "Flame's Hatred",
+                        "ChoiceKey": "d3605352-bbb5-4d7c-9d0c-2a15fac07f1b",
+                        "DescriptionKey": "bd20cc70-f3d6-4ac7-84d6-53c7c903848c"
+                    },
+                    {
+                        "Selection": 4,
+                        "Item": "a43a27bb8b214d4797d975cb5800e615",
+                        "Name": "Flame's Cleansing",
+                        "ChoiceKey": "b43242c0-9432-4c98-bdcb-3883180508d3",
+                        "DescriptionKey": "1caf9a37-ec8c-4ce7-a1fa-7316d0a1f563"
+                    },
+                    {
+                        "Selection": 5,
+                        "Item": "d849fc0e8b824e39aacd21a101894add",
+                        "Name": "Flame's Will",
+                        "ChoiceKey": "ee799edd-c269-436a-9317-5b3ecf789446",
+                        "DescriptionKey": "5b2520cb-78dc-42e5-a60f-c06446374274"
+                    }
+                ]
+            },
+            {
+                "Name": "Trident",
+                "Selection": 2,
+                "Project": "1b5f00606ca7403a86e37814bdaa6ee2",
+                "Intermediate": "34a8db3148a644a094ade10bb19b1718",
+                "Outcomes": [
+                    {
+                        "Selection": 6,
+                        "Item": "7e3c1617280b43859c780ab242b33a51",
+                        "Name": "Flame's Hatred",
+                        "ChoiceKey": "d006a1be-2c38-42db-904c-4120d5437efb",
+                        "DescriptionKey": "bd20cc70-f3d6-4ac7-84d6-53c7c903848c"
+                    },
+                    {
+                        "Selection": 7,
+                        "Item": "4044d7baf9524f17a71c004adbac4f94",
+                        "Name": "Flame's Cleansing",
+                        "ChoiceKey": "427a3f76-46ab-4d96-99d0-9bf6fb224a32",
+                        "DescriptionKey": "1caf9a37-ec8c-4ce7-a1fa-7316d0a1f563"
+                    },
+                    {
+                        "Selection": 8,
+                        "Item": "f86a7e5869c945449ac257941ed82808",
+                        "Name": "Flame's Will",
+                        "ChoiceKey": "aa3140af-c858-4eb1-993d-d61af4047ca6",
+                        "DescriptionKey": "5b2520cb-78dc-42e5-a60f-c06446374274"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Baphomet's Fire",
+        "SourceName": "Fire of Baphomet",
+        "Act": 5,
+        "Source": "0849a524804341af9e1863c84e2e1f88",
+        "Etude": "196053e249894f9fa581f201d7456237",
+        "ReforgeProject": "0866e38a7ef84384b2f15ffafc404b79",
+        "ReforgeEvent": "701485df11f64e7b8b694ad2f3d89e19",
+        "EnchantEvent": "cfcb1e6a5679488298cf4ca53989ef40",
+        "Forms": [
+            {
+                "Name": "Shirt",
+                "Selection": 0,
+                "Project": "06e32ef321fa400698013b3b80da5fc8",
+                "Intermediate": "12c604e51320457fb15b71dcf3303e5c",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "7453858a493f49239b7c99657c80df58",
+                        "Name": "Call of the Fiery Things",
+                        "ChoiceKey": "87bea3d4-f0ed-4f91-9708-c665b3c6be1a",
+                        "DescriptionKey": "2ce18af8-8b1d-4512-b318-2b5d22fb7633"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "1d48edb7478d41b9897b54542d169ca8",
+                        "Name": "Treacherous Flame",
+                        "ChoiceKey": "fb7fc279-633b-4e3f-b9ca-db3b78ea3282",
+                        "DescriptionKey": "dbea0ee1-4526-4e11-8f36-65572b2da9ba"
+                    }
+                ]
+            },
+            {
+                "Name": "Gloves",
+                "Selection": 1,
+                "Project": "a62b5972c26d4d7fbc1cab2fc8ca9a9d",
+                "Intermediate": "2f630319b2c34938b75d1abb2802448b",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "8706dcd7a22541b1838acdb50a636c70",
+                        "Name": "Call of the Fiery Things",
+                        "ChoiceKey": "842f99f6-6570-4844-8c18-bc726c65b85b",
+                        "DescriptionKey": "15290f8c-372f-46f0-af9b-7f21bd947f09"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "6c4605b63da845b8975fe6ee18eb36f6",
+                        "Name": "Treacherous Flame",
+                        "ChoiceKey": "a0462f9f-f9fa-4d6d-951e-22e5572cd079",
+                        "DescriptionKey": "0fda7cc3-3db5-41b7-b24b-d039e86147cc"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Voice of the Cursed Bard",
+        "SourceName": "Voice of the Cursed Bard",
+        "Act": 5,
+        "Source": "b1cf527969614214898666a522bf93ab",
+        "Etude": "09539653b88e4d8193f2e19c5be1cc92",
+        "ReforgeProject": "e44b9d6e29954bf9b3fcf60404d38ccc",
+        "ReforgeEvent": "46d072fb768e4319b6876d42002619a1",
+        "EnchantEvent": "fffa393968a04cfbb4b192dbdc24db9d",
+        "Forms": [
+            {
+                "Name": "Amulet",
+                "Selection": 0,
+                "Project": "a41a8ed158794ad397b33d578282552b",
+                "Intermediate": "95fd0e9dc03349fa92c16cc8f8a8eff8",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "1b1c3cf0fedf47bab0811b4ebf98b2e2",
+                        "Name": "Francest's Charming Voice",
+                        "ChoiceKey": "e43f2391-8d65-4532-bfa1-f5ef28955955",
+                        "DescriptionKey": "c70c40d2-b2c3-4445-8afc-6ca4e160da1d"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "a55e366756a34fff80a0b07c439db677",
+                        "Name": "Francest's Mighty Call",
+                        "ChoiceKey": "f75a545e-c921-4890-91be-83b07c0867e5",
+                        "DescriptionKey": "8ed4a240-c871-4358-ac19-7f46539b20a5"
+                    }
+                ]
+            },
+            {
+                "Name": "Lyre",
+                "Selection": 1,
+                "Project": "c208c74da9634a3796479c1229400471",
+                "Intermediate": "be338e0f905c4624941a4963543b981d",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "d8db124471b74575a1f9b8112d01d0b8",
+                        "Name": "Francest's Charming Voice",
+                        "ChoiceKey": "9773eba1-4a0f-4a18-8c99-7b2da12cab24",
+                        "DescriptionKey": "6bf6b7d8-3b35-431b-81bb-3f2ddfcf9be7"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "c45f0fa075474ad5be682350a1d8c9c8",
+                        "Name": "Francest's Mighty Call",
+                        "ChoiceKey": "2746aac5-99e8-4804-802b-dce2f591ff73",
+                        "DescriptionKey": "1f0d0075-aacd-4eb0-aae9-04aca0dc5802"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Face-Stealer's Mask",
+        "SourceName": "Face-Stealer's Mask",
+        "Act": 5,
+        "Source": "7553f00aa12a4fd3b2a5b218eda94afd",
+        "Etude": "408e3b1e5abe488980c005b5a8719b51",
+        "ReforgeProject": "baf9d5ee9ab548a98a9288881362ed56",
+        "ReforgeEvent": "fc4e87bc80354e05929f33245134758b",
+        "EnchantEvent": "7d7dcf9577dd48c4bba5343c39866de8",
+        "Forms": [
+            {
+                "Name": "Belt",
+                "Selection": 0,
+                "Project": "f65d6ba5a2c44b13858b47f5634c64d1",
+                "Intermediate": "e153b59e596a4ce9b68239ae3ae18f22",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "c3f88225e63d420492ba111e97cbf64a",
+                        "Name": "Pristine Mind",
+                        "ChoiceKey": "340acc0f-e599-4f43-ac9c-19ac2f7273a0",
+                        "DescriptionKey": "6aab509e-69d8-4063-9c93-09b2f6b2a909"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "2217cd38e0c642c7addfb4e3d7095105",
+                        "Name": "Victims' Madness",
+                        "ChoiceKey": "f7c6667f-a32c-4bed-856f-f6de9bd9ccbc",
+                        "DescriptionKey": "8b4bb8cc-3be2-435a-ba79-04c7b4796412"
+                    }
+                ]
+            },
+            {
+                "Name": "Mask",
+                "Selection": 1,
+                "Project": "91d3cd0d7a2a491f92d317617287b994",
+                "Intermediate": "d119e9a42d03458e854f1e5369130cc2",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "10c2f790c8644c0a880b2ee7c7d74676",
+                        "Name": "Pristine Mind",
+                        "ChoiceKey": "72077718-e875-4e76-82dc-cc01d5e0a13c",
+                        "DescriptionKey": "69f136ac-1701-45d5-b3d4-b9b8585223c8"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "417c8c47cbf244ef8f4a1e52bf92493d",
+                        "Name": "Victims' Madness",
+                        "ChoiceKey": "2a2f82a2-46c7-4c57-bb4a-4e205d1bbf22",
+                        "DescriptionKey": "887f7755-fa99-4ce9-a024-f9ea0b1de935"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "Name": "Zaoris's Pin",
+        "SourceName": "Zaoris's Pin",
+        "Act": 5,
+        "Source": "24e0f5b33285fa04fae611713ac8178b",
+        "Etude": "ad64557f3ad74ff0b36fce6364df6ab2",
+        "ReforgeProject": "22e8219563e84f11b6aed62661030770",
+        "ReforgeEvent": "abc63262848a4e8d8d0d055b9e0a7d67",
+        "EnchantEvent": "e04929b8122948ce927095db1c425979",
+        "Forms": [
+            {
+                "Name": "Headband",
+                "Selection": 0,
+                "Project": "9e15fc83723942c4bf23beafe354953d",
+                "Intermediate": "51500154900d46ac9bd4d7ef758b3808",
+                "Outcomes": [
+                    {
+                        "Selection": 0,
+                        "Item": "23c2b6daf43d40afbd3ed2f25509a36d",
+                        "Name": "Conthyr's Wisdom",
+                        "ChoiceKey": "ad137dc6-ac2c-4949-9adb-2e10db119b01",
+                        "DescriptionKey": "8fb3dccc-f025-4bf8-8e78-dba54814afd8"
+                    },
+                    {
+                        "Selection": 1,
+                        "Item": "fc3a3c1b31a34a6dacf5dccac92e248c",
+                        "Name": "Zaoris's Beauty",
+                        "ChoiceKey": "7ceb44de-f704-44fc-a465-597ae5f3d0ea",
+                        "DescriptionKey": "dab662a9-e271-4867-8fd6-d981e8b50c3a"
+                    }
+                ]
+            },
+            {
+                "Name": "Ring",
+                "Selection": 1,
+                "Project": "0dc3a4e036064970857b3c3e296a7d94",
+                "Intermediate": "8ea57f9b86d84b4c88059240996122b2",
+                "Outcomes": [
+                    {
+                        "Selection": 2,
+                        "Item": "50f28e3830734174aa9b355c737d3e08",
+                        "Name": "Conthyr's Wisdom",
+                        "ChoiceKey": "cee5d59e-1dde-4eb4-9815-c0d01e784da8",
+                        "DescriptionKey": "f335a30f-97f6-4402-a5b5-a703c8859a96"
+                    },
+                    {
+                        "Selection": 3,
+                        "Item": "cb30b69394a847b2b8ec1db71541685a",
+                        "Name": "Zaoris's Beauty",
+                        "ChoiceKey": "902e4d78-e238-477d-87d2-90b2b346ed77",
+                        "DescriptionKey": "7fd92b95-1e5a-4b14-8a27-a2d54b202022"
+                    }
+                ]
+            }
+        ]
+    }
+]

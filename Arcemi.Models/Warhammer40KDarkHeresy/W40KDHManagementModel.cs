@@ -6,10 +6,31 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
     internal sealed class W40KDHManagementModel : IGameManagementModel
     {
-        public W40KDHManagementModel(W40KDHPlayerDocument player, IGameResourcesProvider resources)
+        public W40KDHManagementModel(W40KDHPlayerDocument player, W40KDHPartyData party, IGameResourcesProvider resources)
         {
             if (player?.Data.Investigations is { } investigations) {
-                Overview = Investigations(investigations, resources);
+                investigations = player.Progress?.Current ?? investigations;
+                void Refresh()
+                {
+                    Overview = Investigations(investigations, resources);
+                    _pages = null;
+                }
+                Refresh();
+                var evidencePage = new W40KDHEvidencePage(player, resources.Blueprints, Refresh);
+                var progress = new W40KDHCaseProgressPage(player.Progress, resources.Blueprints,
+                    (resources.Blueprints as W40KDHBlueprintProvider)?.Cases, Refresh).Create();
+                _createPages = () => {
+                    if (resources.Blueprints is W40KDHBlueprintProvider { Cases: { } catalogue } provider && catalogue.Cases.Any()) {
+                        var roster = party.Units.Where(u => u.IsCompanion).Select(u => u.UnitBlueprint).ToHashSet();
+                        var met = W40KDHCompanionGuide.MetCompanions(player.Data);
+                        var discoveries = new W40KDHDiscoveryPage(player, party, provider, catalogue, Refresh);
+                        return [evidencePage.Create(discoveries), discoveries.Studies(), progress,
+                            new W40KDHCaseGuide(investigations, provider, catalogue, roster, met).Create()];
+                    }
+                    return [evidencePage.Create(), GameDataModels.Object("Case guide", [
+                        GameDataModels.Message("Set the Dark Heresy game folder to load the case catalogue and evidence links.")
+                    ])];
+                };
             }
             if (player?.Data.Reputation is { } reputation) {
                 var rows = reputation.GetStandings().Select(x => GameDataModels.Object(x.Name, new IGameData[] {
@@ -66,13 +87,17 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             }
         }
 
+        private readonly Func<IReadOnlyList<IGameDataObject>> _createPages;
+        private IReadOnlyList<IGameDataObject> _pages;
+        public IReadOnlyList<IGameDataObject> AdditionalPages => _pages ??= _createPages?.Invoke() ?? [];
+
         public bool IsSupported => Overview is not null || Resources is not null;
         public string DisplayName => "Inquisition";
         public ModelTypeName MemberTypeName { get; } = new ModelTypeName("Members", "Member");
         public IGameModelCollection<IGameManagementMemberModelEntry> Members { get; } = GameModelCollection<IGameManagementMemberModelEntry>.Empty;
         public IReadOnlyList<IGameManagementArmyModelEntry> Armies { get; } = Array.Empty<IGameManagementArmyModelEntry>();
         public IReadOnlyList<IGameManagementTaskModelEntry> Tasks { get; } = Array.Empty<IGameManagementTaskModelEntry>();
-        public IGameDataObject Overview { get; }
+        public IGameDataObject Overview { get; private set; }
         public IGameDataObject Resources { get; }
         public IGameDataObject Places => null;
     }

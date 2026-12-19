@@ -22,9 +22,11 @@
         </div>
         <div class="col-md-5">
             <label class="form-label">Duration</label>
-            <Help Size="ElementSize.Small" Position="TooltipPosition.BottomRight">
-                From left to right: Days, hours, minutes, seconds
-            </Help>
+            @if (Buffs.Any(buff => buff.Duration != null)) {
+                <Help Size="ElementSize.Small" Position="TooltipPosition.BottomRight">
+                    Days, hours, minutes, seconds
+                </Help>
+            }
         </div>
         <div class="col-md-1">
         </div>
@@ -33,12 +35,18 @@
     <div class="row">
         <div class="col-md-4 overflow-hidden">
             <label class="form-label">@buff.DisplayName</label>
+            @if (!string.IsNullOrEmpty(buff.Details)) {
+                <small class="d-block">@buff.Details</small>
+            }
         </div>
         <div class="col-md-1">
             <Switch @bind-IsChecked="buff.IsActive" IsReadOnly="@buff.IsReadOnly" />
         </div>
         <div class="col-md-5">
-            @if (buff.Duration?.IsEmpty ?? true){
+            @if (buff.DurationText is string duration) {
+                <span>@duration</span>
+            }
+            else if (buff.Duration?.IsEmpty ?? true) {
                 <label class="text-center">-</label>
             }
             else {

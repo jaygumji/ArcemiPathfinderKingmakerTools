@@ -28,6 +28,9 @@ namespace Arcemi.Models
                     _owlPlayer = owl.Player;
                     _owlParty = owl.OwlParty;
                     Game = owl;
+                    if (owl.State.EtudeIndex is { } owlEtudes) {
+                        owlEtudes.Campaign = (string)Header.GetAccessor().UnderlyingObject.SelectToken("m_CampaignReference.guid");
+                    }
                     return;
                 }
 
@@ -37,6 +40,10 @@ namespace Arcemi.Models
                 Game = SupportedGames.Detect(Json);
                 if (Game.Definition == GameDefinition.NotSet) {
                     throw new InvalidDataException("The game for this save could not be identified.");
+                }
+                if (Game.State?.EtudeIndex is { } etudes) {
+                    var header = Header.GetAccessor().UnderlyingObject;
+                    etudes.Campaign = header["Campaign"]?.Type == Newtonsoft.Json.Linq.JTokenType.String ? (string)header["Campaign"] : (string)header.SelectToken("m_CampaignReference.guid");
                 }
                 _editableEntries.Add(PlayerEntry.Name, playerPart);
                 _editableEntries.Add(PartyEntry.Name, partyPart);

@@ -76,7 +76,7 @@ namespace Arcemi.Models.PathfinderWotr
             var count = Flag(RomanceCount);
             CompanionConflict(overview, count);
             overview.Add(Object("Advanced · Jealousy", [Checklist("Game records", [
-                new("RomanceCount", count?.Value.ToString() ?? "Locked or absent", Neutral, "Galfrey is excluded from the companion recount."),
+                new("RomanceCount", count?.Value.ToString() ?? "Not in save", Neutral, "Galfrey is excluded from the companion recount."),
                 Record("KTC_Jealousy")
             ])], isCollapsable: true));
             pages.Add(Object("Overview", overview));

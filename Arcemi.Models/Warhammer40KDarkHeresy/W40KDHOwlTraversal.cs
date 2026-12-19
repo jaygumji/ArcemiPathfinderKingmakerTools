@@ -10,14 +10,55 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
     internal sealed record W40KDHPlayerData(int? ExperienceRate, int? Chapter, int? MoneyOffset, long? Money,
         string Difficulty, bool? RespecAllowed, bool? OnlyOneSave, int? SkillCheckModifier, W40KDHInventoryData Stash,
-        IReadOnlyList<W40KDHQuest> Quests, W40KDHInvestigations Investigations, W40KDHReputation Reputation);
+        IReadOnlyList<W40KDHQuest> Quests, W40KDHInvestigations Investigations, W40KDHReputation Reputation,
+        IReadOnlyList<W40KDHStateGroup> Story, OwlFieldRange Scene = null, OwlFieldRange Library = null, int TypeCount = 0, W40KDHPartyList Squad = null,
+        int? ExperienceRateOffset = null);
 
-    internal sealed record W40KDHQuest(string Blueprint, string State, IReadOnlyList<W40KDHQuestObjective> Objectives);
-    internal sealed record W40KDHQuestObjective(string Blueprint, string State);
+    internal sealed record W40KDHStateGroup(string Name, IReadOnlyDictionary<string, string> Values, bool IsDialogue,
+        IReadOnlyDictionary<string, W40KDHOwlScalar<int>> Scalars = null, W40KDHEtudes Etudes = null, W40KDHFlagLayout FlagLayout = null);
+
     internal readonly record struct W40KDHOwlScalar<T>(T Value, int Offset) where T : struct;
     internal sealed record W40KDHInvestigations(IReadOnlyList<W40KDHInvestigationEntry> Cases,
-        IReadOnlyList<W40KDHInvestigationEntry> Clues, IReadOnlyList<W40KDHInvestigationEntry> Conclusions);
-    internal sealed record W40KDHInvestigationEntry(string Blueprint, string Status, string Question, int? Correct, bool? Hidden);
+        IReadOnlyList<W40KDHInvestigationEntry> Clues, IReadOnlyList<W40KDHInvestigationEntry> Conclusions,
+        IReadOnlyList<W40KDHInvestigationEntry> Addendums = null,
+        IReadOnlySet<string> UnlockedStudies = null, IReadOnlySet<string> Studies = null)
+    {
+        internal W40KDHInvestigationLayout Layout { get; init; }
+        internal bool ConclusionsVerified { get; init; } = true;
+
+        // CheckCaseStatus tests for a complete question/answer pair before it checks correctness.
+        public string CaseStatus(W40KDHInvestigationEntry item)
+        {
+            if (item?.Status != "Closed") {
+                return item?.Status;
+            }
+            if (item.Question != null && item.Answer != null) {
+                return "Closed · Answered";
+            }
+            return item.Blueprint != null && Layout?.Decisions.ContainsKey(item.Blueprint) == true
+                ? "Closed · Failed" : item.Status;
+        }
+
+        public string StudyStatus(string id)
+        {
+            if (Studies?.Contains(id) == true) {
+                return "Study recorded";
+            }
+            if (UnlockedStudies?.Contains(id) == true) {
+                return Studies == null ? "Condition met · progress unknown" : "Condition met";
+            }
+            return null;
+        }
+    }
+    internal sealed record W40KDHInvestigationEntry(string Blueprint, string Status, string Question, string Answer, int? Correct, bool? Hidden,
+        string Source = null, string PlaceOfIssue = null)
+    {
+        internal W40KDHEvidence Evidence { get; init; }
+        private readonly string _status = Status;
+        private readonly bool? _hidden = Hidden;
+        public string Status => Evidence?.Status ?? _status;
+        public bool? Hidden => Evidence?.Hidden ?? _hidden;
+    }
 
     internal sealed record W40KDHItem(string Id, string Blueprint, string Type, int? Count, int? CountOffset, int? Charges, int? ChargesOffset, W40KDHItemTemplate Template = null, OwlRecord Record = null, OwlGearFields Gear = null);
     internal sealed record W40KDHInventoryData(IReadOnlyList<W40KDHItem> Items, bool ForceStackable, OwlRecordList Records);
@@ -26,12 +67,14 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
     internal sealed class W40KDHParsedUnitStats
     {
+        public W40KDHMatchedPreset Preset { get; set; }
         public W40KDHParsedUnitStats()
         {
             Characteristics = new Dictionary<string, W40KDHParsedCharacteristic>(StringComparer.Ordinal);
             ProgressionSelections = new List<W40KDHParsedProgressionSelection>();
         }
 
+        public W40KDHAlignment Alignment { get; set; }
         public int EntityIndex { get; set; }
         public uint? AdvancementPathId { get; set; }
         public Dictionary<int, uint> FactReferences { get; } = new();
@@ -40,30 +83,70 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public bool IsMainCharacter { get; set; }
         public string CompanionState { get; set; }
         public string FormerCompanionState { get; set; }
+        public OwlPartField CompanionField { get; set; }
+        public W40KDHOwlScalar<bool>? InGame { get; set; }
+        public bool PartyLocked { get; set; }
+        public string Faction { get; set; }
         public bool IsInParty => CompanionState == "InParty";
         public bool IsCompanion => CompanionState is "InParty" or "InPartyDetached" or "Remote";
         public string PortraitBlueprint { get; set; }
+        public string CustomGender { get; set; }
+        public string CustomVoice { get; set; }
+        public string ModelGender { get; set; }
+        public string BodyPreset { get; set; }
+        public Dictionary<string, OwlPartField> AppearanceFields { get; } = new();
         public string UnitBlueprint { get; set; }
         public string CustomName { get; set; }
-        public OwlNameField NameField { get; set; }
+        public OwlPartField NameField { get; set; }
         public int? CharacterLevel { get; set; }
+        public int? LevelOffset { get; set; }
+        public OwlRecordList SelectionsList { get; set; }
+        public OwlFieldRange PartsField { get; set; }
+        public OwlFieldRange ModifiersField { get; set; }
+        public List<W40KDHModifier> Modifiers { get; } = new();
         public W40KDHOwlScalar<int>? Experience { get; set; }
         public W40KDHOwlScalar<int>? RespecCount { get; set; }
         public W40KDHOwlScalar<bool>? HasExtraRespec { get; set; }
         public float? MissingHpFraction { get; set; }
+        public int? HealthOffset { get; set; }
         public W40KDHGameUnitBodyModel Body { get; set; } = W40KDHGameUnitBodyModel.Empty;
         public Dictionary<string, W40KDHParsedCharacteristic> Characteristics { get; }
         public List<W40KDHParsedProgressionSelection> ProgressionSelections { get; }
         public List<W40KDHFactStatus> FactStatuses { get; } = new();
     }
 
-    internal sealed record W40KDHFactStatus(string Category, string Blueprint, bool IsActive, OwlRecord Record, string GrantedBy, string Id, string SourceItem);
+    internal sealed record W40KDHFactStatus(string Category, string Blueprint, bool IsActive, OwlRecord Record, string GrantedBy, string Id, string SourceItem)
+    {
+        public W40KDHBuffState Buff { get; init; }
+    }
+
+    internal sealed record W40KDHBuffState(int? Rank, int? Duration, int? Round, bool? Expired, bool? Suppressed);
 
     internal sealed record W40KDHParsedCharacteristic(string Name, int Value);
+
+    internal sealed record W40KDHModifier(int Start, int End, string Ability, string Source, OwlFieldRange Blueprint = null);
+    internal sealed record W40KDHPathSource(string Path, int? Rank, int? FeatureRank, string Parent, int Start, int End);
 
     internal sealed class W40KDHParsedProgressionSelection
     {
         public string FeatureBlueprint { get; set; }
+        public string SelectionBlueprint { get; init; }
+        public string PathBlueprint { get; set; }
+        public int? PathReference { get; init; }
+        public OwlFieldRange SelectionField { get; init; }
+        public OwlFieldRange PathField { get; init; }
+        public (int Start, int End)? SelectionSpan { get; init; }
+        public W40KDHPathSource[] Sources { get; init; } = [];
+        public int? FeatureReference { get; init; }
+        public OwlFieldRange SourceRange { get; init; }
+        public int? PathRank { get; init; }
+        public string GrantBlueprint { get; init; }
+        public W40KDHPresetGrant PresetGrant { get; set; }
+        public string ParentFactId { get; init; }
+        public string GrantComponent { get; init; }
+        public W40KDHOwlScalar<bool>? ActiveFlag { get; init; }
+        public OwlFieldRange GrantField { get; init; }
+        public bool SingleSource { get; init; }
 
         public int Rank { get; set; }
         public int? Level { get; set; }
@@ -86,15 +169,30 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         private const string PartyInventoryType = "Kingmaker.Code.Gameplay.Entities.PartySharedInventory";
         private const string ItemsCollectionType = "Kingmaker.Items.ItemsCollection";
         private const string ItemTypePrefix = "Kingmaker.Items.ItemEntity";
+        private const string PlayerUiType = "Kingmaker.UI.PlayerUISettings";
         private const string QuestBookType = "Kingmaker.AreaLogic.QuestSystem.QuestBook";
         private const string QuestType = "Kingmaker.AreaLogic.QuestSystem.Quest";
         private const string QuestObjectiveType = "Kingmaker.AreaLogic.QuestSystem.QuestObjective";
         private const string ReputationType = "Kingmaker.Gameplay.Entities.ReputationState";
         private const string DetectiveNamespace = "Kingmaker.Framework.DetectiveSystem.";
+        private const string AlignmentType = "Kingmaker.UnitLogic.PartUnitAlignment";
+        private const string AxisType = "Kingmaker.UnitLogic.Alignments.AlignmentAxis";
+        private const string AxisDictionary = "System.Collections.Generic.Dictionary`2[[" + AxisType;
+        private const string EtudeFactType = "Kingmaker.AreaLogic.Etudes.Etude";
+        private const string EtudesType = "Kingmaker.AreaLogic.Etudes.EtudesSystem";
+        private const string DialogType = "Kingmaker.DialogSystem.State.DialogState";
+        internal const string FlagBlueprint = "Kingmaker.Blueprints.BlueprintUnlockableFlag";
+        private const string EtudeReference = "Kingmaker.Blueprints.BlueprintEtudeReference";
+        private const string FlagsManager = "Kingmaker.AreaLogic.QuestSystem.UnlockableFlagsManager";
+        private const string FlagDictionary = "System.Collections.Generic.Dictionary`2[[" + FlagBlueprint;
+        private const string EtudeDictionary = "System.Collections.Generic.Dictionary`2[[" + EtudeReference;
         private const string DetectiveSystemType = "Kingmaker.Framework.DetectiveSystem.DetectiveSystem";
         private const string PlayerType = "Kingmaker.Player";
         private const string DifficultyControllerType = "Kingmaker.Settings.Difficulty.MinDifficultyController";
         private const string DifficultyPresetType = "Kingmaker.Settings.Difficulty.DifficultyPreset";
+        private const string ViewType = "Kingmaker.UnitLogic.Parts.PartUnitViewSettings";
+        private const string DollType = "Kingmaker.UnitLogic.DollData";
+        private const string AsksType = "Kingmaker.UnitLogic.Parts.PartUnitAsks";
         private const string UnitUiSettingsType = "Kingmaker.UI.Models.UnitSettings.PartUnitUISettings";
         private const string SceneEntitiesStateType = "Kingmaker.EntitySystem.SceneEntitiesState";
         private const string UnitEntityType = "Kingmaker.EntitySystem.Entities.UnitEntity";
@@ -106,8 +204,12 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         private const string BuffFactType = "Kingmaker.UnitLogic.Buffs.Buff";
         private const string FeatureFactType = "Kingmaker.UnitLogic.Feature";
         private const string PartUnitMainCharacterType = "Kingmaker.UnitLogic.Parts.UnitPartMainCharacter";
+        private const string FactionType = "Kingmaker.UnitLogic.Parts.PartFaction";
+        private const string PartyLockType = "Kingmaker.UnitLogic.Parts.PartPartyLock";
         private const string PartUnitCompanionType = "Kingmaker.UnitLogic.Parts.UnitPartCompanion";
         private const string RespecInfoType = "Kingmaker.UnitLogic.RespecInfo";
+        private const string AbilityModifiers = "Kingmaker.Gameplay.Parts.PartAbilityModifiers";
+        private const string AddedModifier = AbilityModifiers + "+AddedEntry";
         private const string PartUnitProgressionType = "Kingmaker.UnitLogic.PartUnitProgression";
         private const string FeatureSelectionDataType = "Kingmaker.UnitLogic.FeatureSelectionData";
         private const string PartUnitDescriptionType = "Kingmaker.UnitLogic.Parts.PartUnitDescription";
@@ -123,29 +225,44 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         private const string ModifiableValueType = "ModifiableValue";
         private const string ModifiableValueAttributeStatType = "ModifiableValueAttributeStat";
         private static readonly Dictionary<string, HashSet<string>> RelevantFieldsByType = new(StringComparer.Ordinal) {
-            { PlayerType, new HashSet<string>(StringComparer.Ordinal) { "ExperienceRatePercent", "Chapter", "Money", "MinDifficultyController", "SharedStash" } },
+            { PlayerUiType, new(StringComparer.Ordinal) { "CurrentQuest" } },
+            { PlayerType, new HashSet<string>(StringComparer.Ordinal) { "UISettings", "ExperienceRatePercent", "Chapter", "Money", "MinDifficultyController", "SharedStash", "m_UnlockableFlags", "VisitedAreas", "SavedInArea" } },
+            { FlagsManager, new(StringComparer.Ordinal) { "m_UnlockedFlags" } },
+            { AlignmentType, new(StringComparer.Ordinal) { "m_AxisToMarkMap", "m_AxisToRankMap", "ShiftHistory" } },
+            { "Kingmaker.UnitLogic.AlignmentShiftHistoryEntry", new(StringComparer.Ordinal) { "Axis", "Source", "Rank", "AchievedNewMark" } },
+            { EtudesType, new(StringComparer.Ordinal) { "m_EtudesData", "Facts", "UniqueId" } },
+            { EtudeFactType, new(StringComparer.Ordinal) { "m_Blueprint", "UniqueId", "IsActive", "IsCompleted", "CompletionInProgress", "m_Sources" } },
+            { DialogType, new(StringComparer.Ordinal) { "SelectedAnswers", "ShownCues", "ShownDialogs", "ShownAnswerLists" } },
             { QuestBookType, new HashSet<string>(StringComparer.Ordinal) { "Facts" } },
             { QuestType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "m_State", "PersistentObjectives" } },
-            { QuestObjectiveType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "m_State" } },
+            { QuestObjectiveType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "m_State", "IsActive", "m_NeedToAttention" } },
             { ReputationType, new(StringComparer.Ordinal) { "_reputation" } },
             { W40KDHReputation.DescriptionType, new(StringComparer.Ordinal) { "Respect", "Fear" } },
-            { DetectiveNamespace + "CaseState", new(StringComparer.Ordinal) { "Status", "Question", "CorrectConclusionsCount" } },
-            { DetectiveNamespace + "ClueState", new(StringComparer.Ordinal) { "Found", "Observed", "Hidden" } },
+            { DetectiveNamespace + "CaseState", new(StringComparer.Ordinal) { "Status", "Question", "Answer", "CorrectConclusionsCount" } },
+            { DetectiveNamespace + "ClueState", new(StringComparer.Ordinal) { "Found", "Observed", "Hidden", "Source", "PlaceOfIssue" } },
+            { DetectiveNamespace + "AddendumState", new(StringComparer.Ordinal) { "Found", "Hidden", "Source", "PlaceOfIssue" } },
             { DetectiveNamespace + "ConclusionState", new(StringComparer.Ordinal) { "Made", "Hidden" } },
-            { DetectiveSystemType, new HashSet<string>(StringComparer.Ordinal) { "m_Cases", "m_Clues", "m_Conclusions" } },
+            { DetectiveSystemType, new HashSet<string>(StringComparer.Ordinal) { "m_Cases", "m_Clues", "m_Conclusions", "m_Addendums", "m_CluesStudyWithUnlockedCondition", "m_Studies" } },
             { PartyInventoryType, new HashSet<string>(StringComparer.Ordinal) { "m_Collection" } },
             { ItemsCollectionType, new HashSet<string>(StringComparer.Ordinal) { "m_Items", "ForceStackable" } },
             { DifficultyControllerType, new HashSet<string>(StringComparer.Ordinal) { "MinDifficulty" } },
             { DifficultyPresetType, new HashSet<string>(StringComparer.Ordinal) { "GameDifficulty", "RespecAllowed", "OnlyOneSave", "SkillCheckModifier" } },
+            { ViewType, new HashSet<string>(StringComparer.Ordinal) { "Doll" } },
+            { DollType, new HashSet<string>(StringComparer.Ordinal) { "Gender", "RacePreset" } },
+            { AsksType, new HashSet<string>(StringComparer.Ordinal) { "CustomAsks" } },
             { UnitUiSettingsType, new HashSet<string>(StringComparer.Ordinal) { "m_Portrait" } },
             { SceneEntitiesStateType, new HashSet<string>(StringComparer.Ordinal) { "m_EntityData" } },
-            { UnitEntityType, new HashSet<string>(StringComparer.Ordinal) { "Facts", "Parts", "m_Blueprint", "CustomName", "m_UniqueId", "UniqueId" } },
+            { UnitEntityType, new HashSet<string>(StringComparer.Ordinal) { "Facts", "Parts", "m_IsInGame", "m_Blueprint", "CustomName", "m_UniqueId", "UniqueId" } },
             { EntityPartsManagerType, new HashSet<string>(StringComparer.Ordinal) { "Container" } },
             { EntityFactsManagerType, new HashSet<string>(StringComparer.Ordinal) { "m_Facts" } },
+            { FactionType, new HashSet<string>(StringComparer.Ordinal) { "Blueprint" } },
+            { PartyLockType, new HashSet<string>(StringComparer.Ordinal) { "m_Locked" } },
             { PartUnitCompanionType, new HashSet<string>(StringComparer.Ordinal) { "State", "ExState" } },
+            { AbilityModifiers, new(StringComparer.Ordinal) { "_addedModifiers" } },
+            { AddedModifier, new(StringComparer.Ordinal) { "Ability", "SourceFact", "Modifier" } },
             { PartUnitProgressionType, new HashSet<string>(StringComparer.Ordinal) { "CharacterLevel", "Experience", "m_Selections", "RespecInfo" } },
             { RespecInfoType, new HashSet<string>(StringComparer.Ordinal) { "m_RespecCount", "m_HasExtraRespec" } },
-            { PartUnitDescriptionType, new HashSet<string>(StringComparer.Ordinal) { "CustomName", "CustomNameKey", "m_CustomName" } },
+            { PartUnitDescriptionType, new HashSet<string>(StringComparer.Ordinal) { "CustomName", "CustomNameKey", "m_CustomName", "CustomGender" } },
             { PartUnitBodyType, new HashSet<string>(W40KDHGameUnitBodyModel.BodySlotFields, StringComparer.Ordinal)
                 { "m_HandsEquipmentSets", "m_CurrentHandsEquipmentSetIndex", "QuickSlots" } },
             { HandsEquipmentSetType, new HashSet<string>(StringComparer.Ordinal) { "PrimaryHand", "SecondaryHand" } },
@@ -157,14 +274,15 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             { StatsContainerType, new HashSet<string>(StringComparer.Ordinal) { "m_Container", "Container", "AllStats" } },
             { ModifiableValueType, new HashSet<string>(StringComparer.Ordinal) { "m_Type", "Type", "m_BaseValue", "BaseValue", "m_ActualBaseValue", "ActualBaseValue", "m_ModifiedValue", "ModifiedValue", "m_PermanentValue", "PermanentValue", "m_Value", "Value" } },
             { ModifiableValueAttributeStatType, new HashSet<string>(StringComparer.Ordinal) { "m_Type", "Type", "m_BaseValue", "BaseValue", "m_ActualBaseValue", "ActualBaseValue", "m_ModifiedValue", "ModifiedValue", "m_PermanentValue", "PermanentValue", "m_Value", "Value" } },
-            { FeatureSelectionDataType, new HashSet<string>(StringComparer.Ordinal) { "Feature", "Rank", "Level" } },
+            { FeatureSelectionDataType, new HashSet<string>(StringComparer.Ordinal) { "Path", "Selection", "Feature", "Rank", "Level" } },
             { BlueprintedFactType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint" } },
             { UnitFactType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint" } },
             { AbilityFactType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "IsActive", "UniqueId", "m_Sources" } },
             { "Kingmaker.EntitySystem.EntityFactRef", new HashSet<string>(StringComparer.Ordinal) { "EntityId", "FactId" } },
-            { BuffFactType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "IsActive" } },
+            { BuffFactType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "IsActive", "UniqueId",
+                "Rank", "m_DurationInRounds", "RoundNumber", "m_Expired", "IsSuppressed" } },
             { FeatureFactType, new HashSet<string>(StringComparer.Ordinal) { "UniqueId", "m_Blueprint", "Rank", "IsActive", "m_Sources", "IgnorePrerequisites" } },
-            { W40KDHOwlFeatureWriter.SourceType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "m_PathRank", "m_FeatureRank", "m_FactRef", "m_ComponentId", "m_EntityRef" } },
+            { W40KDHOwlFeatureWriter.SourceType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "m_PathFeatureSource", "m_PathRank", "m_FeatureRank", "m_FactRef", "m_ComponentId", "m_EntityRef" } },
             { "Kingmaker.EntitySystem.Entities.Base.EntityRef", new HashSet<string>(StringComparer.Ordinal) { "Id" } },
         };
         private static readonly (string Token, string Name)[] CharacteristicNameTokens = new[] {
@@ -217,9 +335,22 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                     var field = Fields[i];
                     var read = ShouldReadField(name, field.Name);
                     var rangeKey = (name, field.Name) is (SceneEntitiesStateType, "m_EntityData")
-                        or (ReputationType, "_reputation") or (UnitEntityType, "Facts" or "Parts") or (EntityFactsManagerType, "m_Facts")
-                        or (EntityPartsManagerType, "Container") or (PartUnitDescriptionType, "CustomName")
-                        or (FeatureFactType, "m_Sources" or "m_Blueprint") or (AbilityFactType, "m_Blueprint")
+                        or (PlayerType, "m_UnlockableFlags") or (FlagsManager, "m_UnlockedFlags") or (EtudesType, "m_EtudesData" or "Facts") or (EtudeFactType, "CompletionInProgress")
+                        or (DetectiveNamespace + "ConclusionState", "Made" or "Hidden")
+                        or (DetectiveNamespace + "CaseState", "Status" or "Question" or "Answer" or "Conclusions")
+                        or (DetectiveSystemType, "m_Cases" or "m_Clues" or "m_Addendums" or "m_Conclusions" or "m_Studies")
+                        or (DetectiveNamespace + "ClueState", "Found" or "Hidden" or "Observed")
+                        or (DetectiveNamespace + "AddendumState", "Found" or "Hidden")
+                        or (PlayerType, "UISettings" or "PartyCharacters" or "ExperienceRatePercent") or (PartUnitCompanionType, "State") or (PlayerUiType, "CurrentQuest")
+                        or (QuestBookType, "Facts") or (QuestType, "m_State" or "PersistentObjectives")
+                        or (QuestObjectiveType, "m_State" or "IsActive" or "m_NeedToAttention")
+                        or (AlignmentType, "m_AxisToRankMap") or (ReputationType, "_reputation") or (UnitEntityType, "Facts" or "Parts" or "m_IsInGame") or (EntityFactsManagerType, "m_Facts")
+                        or (EntityPartsManagerType, "Container") or (PartUnitDescriptionType, "CustomName" or "CustomGender")
+                        or (ViewType, "Doll") or (DollType, "RacePreset" or "Gender") or (UnitUiSettingsType, _) or (AsksType, "CustomAsks" or "OverrideAsks")
+                        or (W40KDHOwlFeatureWriter.SourceType, "m_PathFeatureSource" or "m_Blueprint")
+                        or (AddedModifier, "Modifier") or (AbilityModifiers, "_addedModifiers") or (PartUnitProgressionType, "m_Selections") or (PartHealthType, "m_MissingHpFraction")
+                        or (FeatureSelectionDataType, "Selection" or "Feature" or "Path")
+                        or (FeatureFactType, "m_Sources" or "m_Blueprint" or "IsActive") or (AbilityFactType, "m_Blueprint")
                         or (PartyInventoryType, "m_Collection") or (ItemsCollectionType, "m_Items")
                         || name == PartUnitBodyType || name == HandsEquipmentSetType
                         || name.StartsWith(ItemSlotTypePrefix, StringComparison.Ordinal) && field.Name == "m_ItemRef"
@@ -418,8 +549,13 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             var money = ResolveRef(GetValue(player, "Money"), references) as PrimitiveValue;
             var difficultyController = ResolveRef(GetValue(player, "MinDifficultyController"), references) as Dictionary<string, object>;
             var difficulty = ResolveRef(GetValue(difficultyController, "MinDifficulty"), references) as Dictionary<string, object>;
+            var rate = GetValue(player, "ExperienceRatePercent");
+            int? rateOffset = scene != null && rate is PrimitiveValue { Value: int, Length: sizeof(int) } number
+                && GetValue(player, "$range:ExperienceRatePercent") is OwlFieldRange { Length: 6 } range
+                && ContainsField(scene, range) && number.ValueOffset == range.End - sizeof(int)
+                ? number.ValueOffset : null;
             return new W40KDHPlayerData(
-                AsInt(GetValue(player, "ExperienceRatePercent"), references),
+                AsInt(rate, references),
                 AsInt(GetValue(player, "Chapter"), references),
                 money?.Value is long ? money.ValueOffset : null,
                 money?.Value as long?,
@@ -428,68 +564,462 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 AsBool(GetValue(difficulty, "OnlyOneSave"), references),
                 AsInt(GetValue(difficulty, "SkillCheckModifier"), references),
                 ReadInventory(GetValue(player, "SharedStash"), references),
-                ReadQuests(FindSceneEntity(entities, references, QuestBookType), references),
-                ReadInvestigations(FindSceneEntity(entities, references, DetectiveSystemType), references),
-                ReadReputation(bytes, FindSceneEntity(entities, references, ReputationType), types, scene, library));
+                ReadQuests(FindSceneEntity(entities, references, QuestBookType), player, references, scene, bytes),
+                ReadInvestigations(FindSceneEntity(entities, references, DetectiveSystemType), references, scene, bytes, types, GetValue(player, "SavedInArea")),
+                ReadReputation(bytes, FindSceneEntity(entities, references, ReputationType), types, scene),
+                ReadStory(player, entities, references, scene, types, bytes), scene, library, types.Length,
+                ReadSquad(player, scene, types, bytes), rateOffset);
         }
 
-        private static IReadOnlyList<W40KDHQuest> ReadQuests(Dictionary<string, object> questBook, IReadOnlyDictionary<uint, object> references)
+        private static W40KDHPartyList ReadSquad(Dictionary<string, object> player, OwlFieldRange scene, TypeDef[] types, byte[] bytes)
+        {
+            if (scene == null || GetValue(player, "$range:PartyCharacters") is not OwlFieldRange field
+                || !ContainsField(scene, field) || field.Length < 56) {
+                return null;
+            }
+            var payload = bytes.AsSpan(field.PayloadOffset, field.Length);
+            ushort listType = BinaryPrimitives.ReadUInt16LittleEndian(payload[5..]);
+            ushort itemType = BinaryPrimitives.ReadUInt16LittleEndian(payload[16..]);
+            if (payload[0] != ObjectKindObject || listType >= types.Length || itemType >= types.Length
+                || types[listType]?.Name.StartsWith("System.Collections.Generic.List`1[[" + W40KDHPartyList.ReferenceType, StringComparison.Ordinal) != true
+                || types[itemType]?.Name != W40KDHPartyList.ReferenceType
+                || types[itemType].Fields is not [{ Name: "m_UniqueId", TypeName: "System.String" }]) {
+                return null;
+            }
+            return W40KDHPartyList.Read(payload, field, itemType);
+        }
+
+        private static IReadOnlyList<W40KDHStateGroup> ReadStory(Dictionary<string, object> player,
+            List<object> entities, IReadOnlyDictionary<uint, object> references, OwlFieldRange scene, TypeDef[] types, byte[] bytes)
+        {
+            var flags = ResolveRef(GetValue(player, "m_UnlockableFlags"), references) as Dictionary<string, object>;
+            var etudes = FindSceneEntity(entities, references, EtudesType);
+            var dialog = FindSceneEntity(entities, references, DialogType);
+            return [
+                Read("Flags", flags, "m_UnlockedFlags"),
+                Read("Etudes", etudes, "m_EtudesData"),
+                Read("Selected answers", dialog, "SelectedAnswers", "Selected"),
+                Read("Dialogs", dialog, "ShownDialogs", "Shown"),
+                Read("Cues", dialog, "ShownCues", "Shown"),
+                Read("Answer lists", dialog, "ShownAnswerLists", "Shown")
+            ];
+
+            W40KDHStateGroup Read(string name, Dictionary<string, object> owner, string field, string status = null)
+            {
+                var unavailable = new W40KDHStateGroup(name, null, status != null);
+                if (ResolveRef(GetValue(owner, field), references) is not List<object> entries) {
+                    return unavailable;
+                }
+                var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                W40KDHEtudes editable = null;
+                if (field == "m_EtudesData" && scene != null && GetValue(owner, field) == entries
+                    && GetValue(owner, "$range:m_EtudesData") is OwlFieldRange data
+                    && data.LengthOffset >= scene.PayloadOffset && data.End <= scene.End) {
+                    editable = new W40KDHEtudes(data, values);
+                }
+                var scalars = field == "m_UnlockedFlags" ? new Dictionary<string, W40KDHOwlScalar<int>>(StringComparer.OrdinalIgnoreCase) : null;
+                foreach (var entry in entries) {
+                    string id;
+                    string value;
+                    if (entry is KeyValuePair<object, object> pair) {
+                        id = ExtractBlueprintGuid(pair.Key, references);
+                        value = field == "m_UnlockedFlags" ? AsInt(pair.Value, references)?.ToString()
+                            : AsString(pair.Value, references);
+                    }
+                    else {
+                        id = AsString(entry, references);
+                        value = status;
+                    }
+                    if (string.IsNullOrEmpty(id) || value is null || !values.TryAdd(id, value)) {
+                        return unavailable;
+                    }
+                    if (editable != null && entry is KeyValuePair<object, object> { Value: StringValue state }) {
+                        editable.Register(id, state.Value, state.ValueOffset);
+                    }
+                    if (scalars != null && entry is KeyValuePair<object, object> { Value: PrimitiveValue { Value: int number, Length: 4 } scalar }
+                        && GetValue(owner, "$range:m_UnlockedFlags") is OwlFieldRange range
+                        && scalar.ValueOffset >= range.PayloadOffset && scalar.ValueOffset <= range.End - sizeof(int)) {
+                        scalars.Add(id, new(number, scalar.ValueOffset));
+                    }
+                }
+                if (editable != null) {
+                    ReadEtudeFacts(owner, references, scene, editable, types, bytes);
+                }
+                W40KDHFlagLayout layout = null;
+                if (scalars != null && scene != null && scalars.Count == entries.Count
+                    && GetValue(player, "m_UnlockableFlags") == owner && GetValue(owner, field) == entries
+                    && GetValue(player, "$range:m_UnlockableFlags") is OwlFieldRange manager && ContainsField(scene, manager)
+                    && GetValue(owner, "$range:m_UnlockedFlags") is OwlFieldRange dictionary && ContainsField(manager, dictionary)
+                    && types.Where(t => t?.Name == FlagBlueprint).ToArray() is [var flagType]
+                    && flagType.Fields is [{ Name: "Guid" }]) {
+                    layout = W40KDHFlagLayout.Read(bytes, manager, dictionary, flagType.Id, scalars);
+                }
+                return new W40KDHStateGroup(name, values, status != null, scalars, editable?.CanEdit == true ? editable : null, layout);
+            }
+        }
+
+        private static void ReadEtudeFacts(Dictionary<string, object> owner, IReadOnlyDictionary<uint, object> references,
+            OwlFieldRange scene, W40KDHEtudes editable, TypeDef[] types, byte[] bytes)
+        {
+            var manager = ResolveRef(GetValue(owner, "Facts"), references) as Dictionary<string, object>;
+            if (ResolveRef(GetValue(manager, "m_Facts"), references) is not List<object> live) {
+                return;
+            }
+            string entityId = AsString(GetValue(owner, "UniqueId"), references);
+            var records = new Dictionary<string, (EtudeIndex.LiveFact Fact, int Offset, bool Pending)>();
+            var ranges = new Dictionary<string, (int Start, int End)>();
+            var offsets = new HashSet<int>();
+            foreach (var item in live) {
+                var fact = ResolveRef(item, references) as Dictionary<string, object>;
+                if (fact == null || !TypeEq(fact, EtudeFactType)
+                    || GetValue(fact, "CompletionInProgress") is not PrimitiveValue { Value: bool pending, Length: 1 } flag
+                    || GetValue(fact, "$range:CompletionInProgress") is not OwlFieldRange range
+                    || range.LengthOffset < scene.PayloadOffset || range.End > scene.End
+                    || flag.ValueOffset < range.PayloadOffset || flag.ValueOffset != range.End - 1
+                    || !offsets.Add(flag.ValueOffset)
+                    || AsBool(GetValue(fact, "IsCompleted"), references) is not bool completed) {
+                    return;
+                }
+                string id = ExtractBlueprintGuid(GetValue(fact, "m_Blueprint"), references);
+                string key = AsString(GetValue(fact, "UniqueId"), references);
+                string parent = null;
+                var sources = ResolveRef(GetValue(fact, "m_Sources"), references);
+                if (sources is List<object> { Count: 1 } sourcesList) {
+                    var first = ResolveRef(sourcesList[0], references) as Dictionary<string, object>;
+                    var reference = ResolveRef(GetValue(first, "m_FactRef"), references) as Dictionary<string, object>;
+                    parent = AsString(GetValue(reference, "FactId"), references);
+                    if (string.IsNullOrEmpty(parent) || string.IsNullOrEmpty(entityId)
+                        || AsString(GetValue(reference, "EntityId"), references) != entityId) {
+                        return;
+                    }
+                }
+                else if (sources is not null and not List<object> { Count: 0 }) {
+                    return;
+                }
+                if (string.IsNullOrEmpty(id) || !records.TryAdd(id, (new(id, key, parent, completed, AsBool(GetValue(fact, "IsActive"), references) == true), flag.ValueOffset, pending))) {
+                    return;
+                }
+                if (GetValue(fact, "$start") is int start && GetValue(fact, "$end") is int end) {
+                    ranges.Add(id, (start, end));
+                }
+            }
+            editable.RegisterFacts(records);
+            if (GetValue(owner, "$range:Facts") is not OwlFieldRange container || !ContainsField(scene, container)
+                || GetValue(manager, "$range:m_Facts") is not OwlFieldRange list || !ContainsField(container, list)
+                || ranges.Count != live.Count || string.IsNullOrEmpty(entityId)) {
+                return;
+            }
+            var schema = new Dictionary<string, OwlWritableType>();
+            foreach (var (name, fields) in W40KDHEtudeWriter.Layout) {
+                var matches = types.Where(t => t?.Name == name && t.Fields.Select(f => f.Name).SequenceEqual(fields)).ToArray();
+                if (matches.Length != 1) {
+                    return;
+                }
+                schema.Add(name, new(matches[0].Id, Enumerable.Range(0, fields.Length).Select(i => (byte)i).ToArray()));
+            }
+            editable.EnableStructure(bytes, new(container, list, live.Count), schema, ranges, entityId);
+        }
+
+        private static IReadOnlyList<W40KDHQuest> ReadQuests(Dictionary<string, object> questBook,
+            Dictionary<string, object> player, IReadOnlyDictionary<uint, object> references, OwlFieldRange scene, byte[] bytes)
         {
             var facts = ResolveRef(GetValue(questBook, "Facts"), references) as Dictionary<string, object>;
-            if (ResolveRef(GetValue(facts, "m_Facts"), references) is not List<object> quests) return null;
-
-            var result = new List<W40KDHQuest>(quests.Count);
+            if (ResolveRef(GetValue(facts, "m_Facts"), references) is not List<object> quests) {
+                return null;
+            }
+            var manager = GetValue(questBook, "$range:Facts") as OwlFieldRange;
+            var list = GetValue(facts, "$range:m_Facts") as OwlFieldRange;
+            bool direct = scene != null && manager != null && list != null && ContainsField(scene, manager)
+                && ContainsField(manager, list) && ReferenceEquals(GetValue(questBook, "Facts"), facts)
+                && ReferenceEquals(GetValue(facts, "m_Facts"), quests);
+            // The currently selected quest can be defined by Player.UISettings
+            // before the quest book serializes its reference to that same fact.
+            var ui = GetValue(player, "UISettings") as Dictionary<string, object>;
+            var settings = Range(player, "UISettings");
+            var current = Range(ui, "CurrentQuest");
+            bool selected = scene != null && settings != null && current != null
+                && ContainsField(scene, settings) && ContainsField(settings, current);
+            var result = new List<W40KDHQuest>();
+            var seen = new HashSet<Dictionary<string, object>>();
             foreach (var item in quests) {
-                if (ResolveRef(item, references) is not Dictionary<string, object> quest || !TypeEq(quest, QuestType)) continue;
+                if (ResolveRef(item, references) is not Dictionary<string, object> quest || !TypeEq(quest, QuestType)) {
+                    continue;
+                }
                 var blueprint = ExtractBlueprintGuid(GetValue(quest, "m_Blueprint"), references);
-                if (!blueprint.HasValue()) continue;
-
+                if (!blueprint.HasValue()) {
+                    continue;
+                }
+                if (!seen.Add(quest)) {
+                    continue;
+                }
+                OwlFieldRange[] parents = direct && ReferenceEquals(item, quest) ? [manager, list]
+                    : selected && ReferenceEquals(GetValue(ui, "CurrentQuest"), quest) ? [settings, current] : null;
                 var objectives = ResolveRef(GetValue(quest, "PersistentObjectives"), references) as List<object>;
+                var field = GetValue(quest, "$range:PersistentObjectives") as OwlFieldRange;
                 var entries = new List<W40KDHQuestObjective>();
-                if (objectives is not null) {
-                    foreach (var objectiveRef in objectives) {
-                        if (ResolveRef(objectiveRef, references) is not Dictionary<string, object> objective
-                            || !TypeEq(objective, QuestObjectiveType)) continue;
-                        var objectiveBlueprint = ExtractBlueprintGuid(GetValue(objective, "m_Blueprint"), references);
-                        if (objectiveBlueprint.HasValue()) {
-                            entries.Add(new W40KDHQuestObjective(objectiveBlueprint, AsString(GetValue(objective, "m_State"), references)));
+                foreach (var objectiveRef in objectives ?? []) {
+                    if (ResolveRef(objectiveRef, references) is not Dictionary<string, object> objective
+                        || !TypeEq(objective, QuestObjectiveType)) {
+                        continue;
+                    }
+                    var objectiveBlueprint = ExtractBlueprintGuid(GetValue(objective, "m_Blueprint"), references);
+                    if (objectiveBlueprint.HasValue()) {
+                        var entry = new W40KDHQuestObjective(objectiveBlueprint, AsString(GetValue(objective, "m_State"), references));
+                        if (parents != null && field != null && ContainsField(parents[^1], field) && ReferenceEquals(objectiveRef, objective)
+                            && ReferenceEquals(GetValue(quest, "PersistentObjectives"), objectives)) {
+                            entry.Bind(bytes, [.. parents, field], Range(objective, "m_State"),
+                                Range(objective, "IsActive"), Range(objective, "m_NeedToAttention"));
+                        }
+                        entries.Add(entry);
+                    }
+                }
+                var record = new W40KDHQuest(blueprint, AsString(GetValue(quest, "m_State"), references), entries);
+                if (parents != null) {
+                    record.Bind(bytes, parents, Range(quest, "m_State"));
+                }
+                result.Add(record);
+            }
+            return result;
+
+            static OwlFieldRange Range(Dictionary<string, object> record, string name) =>
+                GetValue(record, "$range:" + name) as OwlFieldRange;
+        }
+
+        private static W40KDHInvestigations ReadInvestigations(Dictionary<string, object> state, IReadOnlyDictionary<uint, object> references, OwlFieldRange scene, byte[] bytes, TypeDef[] types, object area)
+        {
+            if (state is null) return null;
+            bool conclusionsVerified = true;
+            var layout = new W40KDHInvestigationLayout();
+            if (ResolveRef(area, references) is StringValue { RuntimeType: "Kingmaker.Blueprints.Area.BlueprintArea" } savedArea
+                && Guid.TryParseExact(savedArea.Value, "N", out _)) {
+                layout.AreaReference = references.FirstOrDefault(pair => pair.Value == savedArea).Key;
+                layout.Area = savedArea.Value;
+            }
+
+            bool Collection(OwlFieldRange range, string name, int count)
+            {
+                if (range == null || range.Length < 11 || scene == null || !ContainsField(scene, range)) {
+                    return false;
+                }
+                var header = bytes.AsSpan(range.PayloadOffset, range.Length);
+                int type = BinaryPrimitives.ReadUInt16LittleEndian(header[5..]);
+                return header[0] == ObjectKindObject && type < types.Length && types[type]?.Name == name
+                    && BinaryPrimitives.ReadInt32LittleEndian(header[7..]) == count;
+            }
+
+            return new W40KDHInvestigations(Read("m_Cases"), Read("m_Clues"), Read("m_Conclusions"), Read("m_Addendums"),
+                ReadStudies("m_CluesStudyWithUnlockedCondition"), ReadStudies("m_Studies")) {
+                ConclusionsVerified = conclusionsVerified, Layout = layout
+            };
+
+            IReadOnlySet<string> ReadStudies(string field)
+            {
+                if (ResolveRef(GetValue(state, field), references) is not List<object> entries) {
+                    return null;
+                }
+                var ids = new HashSet<string>();
+                foreach (var item in entries) {
+                    string id = ExtractBlueprintGuid(item, references);
+                    if (!id.HasValue()) {
+                        return null;
+                    }
+                    if (!ids.Add(id)) {
+                        return null;
+                    }
+                    if (field == "m_CluesStudyWithUnlockedCondition"
+                        && ResolveRef(item, references) is StringValue { RuntimeType: DetectiveNamespace + "BlueprintClueStudy" } study) {
+                        uint reference = references.FirstOrDefault(pair => pair.Value == study).Key;
+                        if (reference != 0) {
+                            layout.Unlocked[id] = reference;
                         }
                     }
                 }
-                result.Add(new W40KDHQuest(blueprint, AsString(GetValue(quest, "m_State"), references), entries));
+                if (field == "m_Studies" && GetValue(state, field) == entries
+                    && GetValue(state, "$range:" + field) is OwlFieldRange range
+                    && Collection(range, "System.Collections.Generic.HashSet`1[[" + DetectiveNamespace + "BlueprintClueStudy", entries.Count)) {
+                    layout.Studies = range;
+                }
+                return ids;
             }
-            return result;
-        }
-
-        private static W40KDHInvestigations ReadInvestigations(Dictionary<string, object> state, IReadOnlyDictionary<uint, object> references)
-        {
-            if (state is null) return null;
-            return new W40KDHInvestigations(Read("m_Cases"), Read("m_Clues"), Read("m_Conclusions"));
 
             IReadOnlyList<W40KDHInvestigationEntry> Read(string field)
             {
                 if (ResolveRef(GetValue(state, field), references) is not List<object> entries) return null;
                 var result = new List<W40KDHInvestigationEntry>();
+                var container = GetValue(state, "$range:" + field) as OwlFieldRange;
+                bool direct = scene != null && container != null && ContainsField(scene, container)
+                    && GetValue(state, field) == entries;
+                var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var offsets = new HashSet<int>();
                 foreach (var pair in entries.OfType<KeyValuePair<object, object>>()) {
                     var value = ResolveRef(pair.Value, references) as Dictionary<string, object>;
                     bool? Flag(string name) => AsBool(GetValue(value, name), references);
                     var status = field switch {
                         "m_Cases" => AsString(GetValue(value, "Status"), references),
-                        "m_Clues" => Flag("Found") switch {
+                        "m_Clues" or "m_Addendums" => Flag("Found") switch {
                             true => Flag("Observed") == true ? "Observed" : "Found", false => "Not found", _ => null
                         },
                         _ => Flag("Made") switch { true => "Made", false => "Not made", _ => null }
                     };
-                    result.Add(new W40KDHInvestigationEntry(ExtractBlueprintGuid(pair.Key, references), status,
+                    string id = ExtractBlueprintGuid(pair.Key, references);
+                    W40KDHEvidence evidence = null;
+                    if (field == "m_Cases") {
+                        if (direct && value != null && pair.Value == value && GetValue(value, "$type") as string == DetectiveNamespace + "CaseState"
+                            && ResolveRef(pair.Key, references) is StringValue { RuntimeType: DetectiveNamespace + "BlueprintCase" }
+                            && Guid.TryParseExact(id, "N", out _) && ids.Add(id)
+                            && GetValue(value, "$range:Status") is OwlFieldRange statusRange && ContainsField(container, statusRange)
+                            && status is "Opened" or "Closed"
+                            && statusRange.Length == 10 && bytes.AsSpan(statusRange.PayloadOffset, 4) is [13, 0, 0, 6]
+                            && bytes.AsSpan(statusRange.End - 6, 6).SequenceEqual(Encoding.ASCII.GetBytes(status))
+                            && DecisionField("Question", W40KDHInvestigationLayout.Question) is { } question
+                            && DecisionField("Answer", W40KDHInvestigationLayout.Answer) is { } answer
+                            && Empty("Conclusions")) {
+                            layout.Decisions.Add(id, new(question, answer));
+                            layout.Cases.Add(id, statusRange.End - 6);
+                        }
+                        else if (id != null) {
+                            layout.Decisions.Remove(id);
+                            layout.Cases.Remove(id);
+                            ids.Add(id);
+                        }
+
+                        OwlFieldRange DecisionField(string name, string type)
+                        {
+                            if (GetValue(value, "$range:" + name) is not OwlFieldRange range || !ContainsField(container, range)) {
+                                return null;
+                            }
+                            if (Empty(name)) {
+                                return range;
+                            }
+                            var field = bytes.AsSpan(range.PayloadOffset, range.Length);
+                            if (ResolveRef(GetValue(value, name), references) is not StringValue text || text.RuntimeType != type
+                                || !Guid.TryParseExact(text.Value, "N", out _)) {
+                                return null;
+                            }
+                            if (field.Length == 5 && field[0] == ObjectKindRef) {
+                                return range;
+                            }
+                            // Replacing an inline blueprint must not orphan another field's reference.
+                            if (field.Length != 45 || field[0] != ObjectKindObject || field[7] != 0 || field[8] != 36
+                                || !field[9..].SequenceEqual(W40KDHOwlWriter.EncodeString(text.Value))) {
+                                return null;
+                            }
+                            uint objectId = BinaryPrimitives.ReadUInt32LittleEndian(field[1..]);
+                            return bytes.AsSpan().IndexOf(W40KDHOwlObjectWriter.Reference(objectId)) < 0 ? range : null;
+                        }
+
+                        bool Empty(string name) => GetValue(value, "$range:" + name) is OwlFieldRange r
+                            && ContainsField(container, r) && r.Length == 1 && bytes[r.PayloadOffset] == ObjectKindNull;
+                    }
+                    else {
+                        direct &= value != null && value == pair.Value && Guid.TryParseExact(id, "N", out _) && ids.Add(id);
+                        if (direct && field == "m_Conclusions") {
+                            if (GetValue(value, "$type") as string == W40KDHInvestigationLayout.Value
+                                && ResolveRef(pair.Key, references) is StringValue { RuntimeType: W40KDHInvestigationLayout.Key }
+                                && Slot("Made") is { } made && Slot("Hidden") is { } hiddenFlag) {
+                                layout.Conclusions.Add(id, (made.Offset, hiddenFlag.Offset));
+                            }
+                            else {
+                                direct = false;
+                            }
+                        }
+                        if (direct && field is "m_Clues" or "m_Addendums") {
+                            bool clue = field == "m_Clues";
+                            var observed = clue ? Slot("Observed") : null;
+                            if (TypeEq(value, DetectiveNamespace + (clue ? "ClueState" : "AddendumState"))
+                                && (!clue || observed != null) && Slot("Found") is { } found && Slot("Hidden") is { } hidden) {
+                                evidence = new W40KDHEvidence(found, hidden, observed);
+                            }
+                        }
+                    }
+
+                    W40KDHOwlScalar<bool>? Slot(string name)
+                    {
+                        if (GetValue(value, name) is PrimitiveValue { Value: bool bit, Length: 1 } flag
+                            && GetValue(value, "$range:" + name) is OwlFieldRange range && ContainsField(container, range)
+                            && range.Length == 3 && flag.ValueOffset == range.End - 1
+                            && bytes.AsSpan(range.PayloadOffset, 2) is [11, 0] // OWL primitive Boolean
+                            && bytes[flag.ValueOffset] == (bit ? 1 : 0) && offsets.Add(flag.ValueOffset)) {
+                            return new(bit, flag.ValueOffset);
+                        }
+                        return null;
+                    }
+
+                    result.Add(new W40KDHInvestigationEntry(id, status,
                         ExtractBlueprintGuid(GetValue(value, "Question"), references),
-                        AsInt(GetValue(value, "CorrectConclusionsCount"), references), Flag("Hidden")));
+                        ExtractBlueprintGuid(GetValue(value, "Answer"), references),
+                        AsInt(GetValue(value, "CorrectConclusionsCount"), references), Flag("Hidden"),
+                        ExtractBlueprintGuid(GetValue(value, "Source"), references),
+                        ExtractBlueprintGuid(GetValue(value, "PlaceOfIssue"), references)) { Evidence = evidence });
+                }
+                if (field == "m_Cases") {
+                    var questions = types.Where(t => t?.Name == W40KDHInvestigationLayout.Question).ToArray();
+                    var answers = types.Where(t => t?.Name == W40KDHInvestigationLayout.Answer).ToArray();
+                    if (direct && result.Count == entries.Count
+                        && Collection(container, "System.Collections.Generic.Dictionary`2[[" + DetectiveNamespace + "BlueprintCase", result.Count)
+                        && questions is [] or [{ IsExternal: true, Fields: [{ Name: "Guid", TypeName: "System.String" }] }]
+                        && answers is [] or [{ IsExternal: true, Fields: [{ Name: "Guid", TypeName: "System.String" }] }]) {
+                        layout.CaseDictionary = container;
+                        layout.QuestionType = questions.FirstOrDefault()?.Id;
+                        layout.AnswerType = answers.FirstOrDefault()?.Id;
+                    }
+                    else {
+                        layout.Cases.Clear();
+                        layout.Decisions.Clear();
+                    }
+                }
+                if (direct && field is "m_Clues" or "m_Addendums" && result.Count == entries.Count && result.All(e => e.Evidence != null)) {
+                    bool clue = field == "m_Clues";
+                    string key = DetectiveNamespace + (clue ? "BlueprintClue" : "BlueprintClueAddendum");
+                    string value = DetectiveNamespace + (clue ? "ClueState" : "AddendumState");
+                    var keys = types.Where(t => t?.Name == key).ToArray();
+                    var states = types.Where(t => t?.Name == value).ToArray();
+                    if (Collection(container, "System.Collections.Generic.Dictionary`2[[" + key, result.Count)
+                        && keys is [{ IsExternal: true, Fields: [{ Name: "Guid", TypeName: "System.String" }] }]
+                        && states is [{ IsExternal: false }]
+                        && states[0].Fields is [{ Name: "Hidden", TypeName: "System.Boolean" },
+                            { Name: "Source", TypeName: "Kingmaker.Blueprints.BlueprintScriptableObject" },
+                            { Name: "PlaceOfIssue", TypeName: "Kingmaker.Blueprints.Area.BlueprintArea" },
+                            { Name: "Found", TypeName: "System.Boolean" }, ..]
+                        && (clue ? states[0].Fields is [_, _, _, _, { Name: "Observed", TypeName: "System.Boolean" }] : states[0].Fields.Length == 4)) {
+                        var slot = new W40KDHInvestigationLayout.EvidenceSlot(container, key, keys[0].Id, value, states[0].Id);
+                        if (clue) {
+                            layout.Clues = slot;
+                        }
+                        else {
+                            layout.Notes = slot;
+                        }
+                    }
+                }
+                if (field == "m_Conclusions" && direct && result.Count == entries.Count && container.Length >= 11) {
+                    var payload = bytes.AsSpan(container.PayloadOffset, container.Length);
+                    int typeId = BinaryPrimitives.ReadUInt16LittleEndian(payload[5..]);
+                    var key = types.Where(t => t?.Name == W40KDHInvestigationLayout.Key).ToArray();
+                    var item = types.Where(t => t?.Name == W40KDHInvestigationLayout.Value).ToArray();
+                    if (payload[0] == ObjectKindObject && typeId < types.Length
+                        && types[typeId]?.Name == "System.Collections.Generic.Dictionary`2[[" + W40KDHInvestigationLayout.Key
+                        && BinaryPrimitives.ReadInt32LittleEndian(payload[7..]) == entries.Count
+                        && (entries.Count == 0 && key.Length == 0 || key is [{ IsExternal: true, Fields: [{ Name: "Guid", TypeName: "System.String" }] }])
+                        && (entries.Count == 0 && item.Length == 0 || item is [{ IsExternal: false, Fields: [{ Name: "Hidden", TypeName: "System.Boolean" }, { Name: "Made", TypeName: "System.Boolean" }] }])) {
+                        layout.Dictionary = container;
+                        layout.KeyType = key.FirstOrDefault()?.Id;
+                        layout.ValueType = item.FirstOrDefault()?.Id;
+                    }
+                }
+                if (!direct || result.Count != entries.Count) {
+                    if (field == "m_Conclusions") {
+                        conclusionsVerified = false;
+                    }
+                    if (field is "m_Clues" or "m_Addendums") {
+                        return result.Select(e => e with { Evidence = null }).ToArray();
+                    }
                 }
                 return result;
             }
         }
 
         private static W40KDHReputation ReadReputation(byte[] bytes, Dictionary<string, object> state,
-            TypeDef[] types, OwlFieldRange scene, OwlFieldRange library)
+            TypeDef[] types, OwlFieldRange scene)
         {
             if (GetValue(state, "_reputation") is not List<object> entries ||
                 GetValue(state, "$range:_reputation") is not OwlFieldRange field || scene is null ||
@@ -503,7 +1033,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             if (type is not null && (type.IsExternal || type.Fields is not [
                 { Name: "Respect", TypeName: "System.Int32" }, { Name: "Fear", TypeName: "System.Int32" }])) return null;
 
-            var reputation = new W40KDHReputation(scene, field, library, types.Length, type?.Id);
+            var reputation = new W40KDHReputation(field, type?.Id);
             foreach (var entry in entries) {
                 if (entry is not KeyValuePair<object, object> { Key: string faction, Value: Dictionary<string, object> value }
                     || !TypeEq(value, W40KDHReputation.DescriptionType)
@@ -553,23 +1083,106 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                         CustomName = AsString(GetValue(entity, "CustomName"), references),
                     };
 
+                    if (scene != null && ReferenceEquals(entityValue, entity)
+                        && GetValue(entity, "$range:m_IsInGame") is OwlFieldRange { Length: 3 } active && ContainsField(scene, active)
+                        && ReadScalar<bool>(entity, "m_IsInGame") is { } flag && flag.Offset == active.End - 1) {
+                        stats.InGame = flag;
+                    }
                     ExtractFacts(stats, entity, references, bytes, scene);
 
                     var partsValue = ResolveRef(GetValue(entity, "Parts"), references);
                     if (partsValue is Dictionary<string, object> parts && TypeEq(parts, EntityPartsManagerType)) {
                         var containerValue = ResolveRef(GetValue(parts, "Container"), references);
                         if (containerValue is List<object> partList) {
+                            bool seenHealth = false;
+                            bool seenCompanion = false;
+                            var seenAppearance = new HashSet<string>();
                             foreach (var partRef in partList) {
                                 var partValue = ResolveRef(partRef, references);
                                 if (partValue is not Dictionary<string, object> part) continue;
                                 if (!TryGetType(part, out var partType)) continue;
 
+                                if (partType is UnitUiSettingsType or AsksType or PartUnitDescriptionType or ViewType
+                                    && scene != null && ReferenceEquals(entityValue, entity) && ReferenceEquals(partRef, part)
+                                    && ReferenceEquals(GetValue(entity, "Parts"), parts) && ReferenceEquals(GetValue(parts, "Container"), partList)
+                                    && GetValue(entity, "$range:Parts") is OwlFieldRange appearanceRoot
+                                    && GetValue(parts, "$range:Container") is OwlFieldRange appearanceContainer
+                                    && ContainsField(scene, appearanceRoot) && ContainsField(appearanceRoot, appearanceContainer)) {
+                                    void AddAppearanceField(string field, OwlFieldRange range, OwlFieldRange parent = null)
+                                    {
+                                        if (seenAppearance.Add(field)) {
+                                            stats.AppearanceFields.Add(field, new OwlPartField(range, appearanceContainer, appearanceRoot, parent));
+                                        }
+                                        else {
+                                            stats.AppearanceFields.Remove(field);
+                                        }
+                                    }
+
+                                    if (partType == ViewType) {
+                                        if (GetValue(part, "Doll") is Dictionary<string, object> doll && TypeEq(doll, DollType)
+                                            && GetValue(part, "$range:Doll") is OwlFieldRange model && ContainsField(appearanceContainer, model)
+                                            && GetValue(doll, "$range:RacePreset") is OwlFieldRange preset && ContainsField(model, preset)) {
+                                            stats.ModelGender = AsString(GetValue(doll, "Gender"), references);
+                                            stats.BodyPreset = ExtractBlueprintGuid(GetValue(doll, "RacePreset"), references);
+                                            if (GetValue(doll, "$range:Gender") is OwlFieldRange gender && ContainsField(model, gender)) {
+                                                AddAppearanceField("Gender", gender, model);
+                                            }
+                                            if (preset.Length == 45) {
+                                                AddAppearanceField("RacePreset", preset, model);
+                                            }
+                                        }
+                                    }
+                                    else {
+                                        foreach (var (key, value) in part) {
+                                            if (key.StartsWith("$range:", StringComparison.Ordinal) && value is OwlFieldRange range
+                                                && ContainsField(appearanceContainer, range)) {
+                                                AddAppearanceField(key[7..], range);
+                                            }
+                                        }
+                                    }
+                                }
+
                                 if (partType == PartUnitMainCharacterType) {
                                     stats.IsMainCharacter = true;
+                                }
+                                else if (partType == FactionType) {
+                                    stats.Faction = ExtractBlueprintGuid(GetValue(part, "Blueprint"), references);
+                                }
+                                else if (partType == PartyLockType) {
+                                    stats.PartyLocked |= AsBool(GetValue(part, "m_Locked"), references) != false;
                                 }
                                 else if (partType == PartUnitCompanionType) {
                                     stats.CompanionState = AsString(GetValue(part, "State"), references);
                                     stats.FormerCompanionState = AsString(GetValue(part, "ExState"), references);
+                                    stats.CompanionField = null;
+                                    if (!seenCompanion && stats.InGame != null && ReferenceEquals(partRef, part)
+                                        && ReferenceEquals(GetValue(entity, "Parts"), parts) && ReferenceEquals(GetValue(parts, "Container"), partList)
+                                        && GetValue(entity, "$range:Parts") is OwlFieldRange root
+                                        && GetValue(parts, "$range:Container") is OwlFieldRange container
+                                        && GetValue(part, "$range:State") is OwlFieldRange state
+                                        && ContainsField(scene, root) && ContainsField(root, container) && ContainsField(container, state)
+                                        && stats.CompanionState.HasValue()
+                                        && bytes.AsSpan(state.PayloadOffset, state.Length).SequenceEqual(W40KDHPartyList.EncodeState(stats.CompanionState))) {
+                                        stats.CompanionField = new OwlPartField(state, container, root);
+                                    }
+                                    seenCompanion = true;
+                                }
+                                else if (partType == AlignmentType) {
+                                    stats.Alignment = ReadAlignment(part, references);
+                                }
+                                else if (partType == AbilityModifiers && GetValue(part, "$range:_addedModifiers") is OwlFieldRange modifiers
+                                    && GetValue(part, "_addedModifiers") is List<object> entries && modifiers.Length >= 11
+                                    && bytes[modifiers.PayloadOffset] == ObjectKindObject
+                                    && BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(modifiers.PayloadOffset + 7)) == entries.Count) {
+                                    stats.ModifiersField = modifiers;
+                                    foreach (var item in entries.OfType<Dictionary<string, object>>()) {
+                                        if (GetValue(item, "$start") is int start && GetValue(item, "$end") is int end
+                                            && start >= modifiers.PayloadOffset + 11 && end <= modifiers.End) {
+                                            var owner = ResolveRef(GetValue(item, "SourceFact"), references) as Dictionary<string, object>;
+                                            stats.Modifiers.Add(new(start, end, ExtractBlueprintGuid(GetValue(item, "Ability"), references),
+                                                AsString(GetValue(owner, "FactId"), references), GetValue(item, "$range:Modifier") as OwlFieldRange));
+                                        }
+                                    }
                                 }
                                 else if (partType == PartUnitProgressionType) {
                                     stats.CharacterLevel = AsInt(GetValue(part, "CharacterLevel"), references);
@@ -580,6 +1193,21 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                                         stats.HasExtraRespec = ReadScalar<bool>(respec, "m_HasExtraRespec");
                                     }
                                     ExtractProgressionSelections(stats, part, references);
+                                    if (scene != null && ReferenceEquals(entityValue, entity) && ReferenceEquals(partRef, part)
+                                        && GetValue(entity, "$range:Parts") is OwlFieldRange root
+                                        && GetValue(parts, "$range:Container") is OwlFieldRange container
+                                        && GetValue(part, "$range:m_Selections") is OwlFieldRange field
+                                        && ContainsField(scene, root) && ContainsField(root, container) && ContainsField(container, field)
+                                        && ReadScalar<int>(part, "CharacterLevel") is { } level
+                                        && level.Offset >= container.PayloadOffset && level.Offset + 4 <= container.End
+                                        && GetValue(part, "m_Selections") is List<object> saved && field.Length >= 11
+                                        && bytes[field.PayloadOffset] == ObjectKindObject
+                                        && BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(field.PayloadOffset + 7)) == saved.Count
+                                        && saved.Count == stats.ProgressionSelections.Count(s => !s.IsFeatureFact && s.SelectionSpan.HasValue)) {
+                                        stats.LevelOffset = level.Offset;
+                                        stats.PartsField = root;
+                                        stats.SelectionsList = new(container, field, saved.Count);
+                                    }
                                 }
                                 else if (partType == PartUnitDescriptionType) {
                                     if (scene is not null && ReferenceEquals(entityValue, entity) && ReferenceEquals(partRef, part)
@@ -596,11 +1224,15 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                                         var name = AsString(GetValue(part, "CustomName"), references);
                                         if (bytes.AsSpan(nameRange.PayloadOffset, nameRange.Length)
                                             .SequenceEqual(W40KDHOwlWriter.EncodeString(name))) {
-                                            stats.NameField = new OwlNameField(nameRange, containerRange, partsRange);
+                                            stats.NameField = new OwlPartField(nameRange, containerRange, partsRange);
                                         }
                                     }
+                                    stats.CustomGender = AsString(GetValue(part, "CustomGender"), references);
                                     stats.CustomName = stats.CustomName.OrIfEmpty(AsString(GetValue(part, "CustomName"), references))
                                         .OrIfEmpty(AsString(GetValue(part, "m_CustomName"), references));
+                                }
+                                else if (partType == AsksType) {
+                                    stats.CustomVoice = ExtractBlueprintGuid(GetValue(part, "CustomAsks"), references);
                                 }
                                 else if (partType == UnitUiSettingsType) {
                                     stats.PortraitBlueprint = ExtractBlueprintGuid(GetValue(part, "m_Portrait"), references);
@@ -610,7 +1242,20 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                                         GetValue(parts, "$range:Container") as OwlFieldRange);
                                 }
                                 else if (partType == PartHealthType) {
+                                    bool duplicate = seenHealth;
+                                    seenHealth = true;
                                     stats.MissingHpFraction = AsFloat(GetValue(part, "m_MissingHpFraction"), references);
+                                    stats.HealthOffset = null;
+                                    if (!duplicate && scene != null && ReferenceEquals(entityValue, entity) && ReferenceEquals(partRef, part)
+                                        && ReferenceEquals(GetValue(entity, "Parts"), parts) && ReferenceEquals(GetValue(parts, "Container"), partList)
+                                        && GetValue(entity, "$range:Parts") is OwlFieldRange root
+                                        && GetValue(parts, "$range:Container") is OwlFieldRange container
+                                        && GetValue(part, "$range:m_MissingHpFraction") is OwlFieldRange field
+                                        && ContainsField(scene, root) && ContainsField(root, container) && ContainsField(container, field)
+                                        && ReadScalar<float>(part, "m_MissingHpFraction") is { } health
+                                        && health.Offset >= field.PayloadOffset && health.Offset + sizeof(float) == field.End) {
+                                        stats.HealthOffset = health.Offset;
+                                    }
                                 }
                                 else if (partType == PartStatsContainerType
                                          || partType == PartStatsAttributesType
@@ -642,6 +1287,42 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 scene, ReadWritableFeatureTypes(types), types.Length);
         }
 
+        private static W40KDHAlignment ReadAlignment(Dictionary<string, object> part, IReadOnlyDictionary<uint, object> references)
+        {
+            var offsets = new Dictionary<string, int>();
+            IReadOnlyDictionary<string, int> Map(string field)
+            {
+                if (ResolveRef(GetValue(part, field), references) is not List<object> list) {
+                    return null;
+                }
+                var values = new Dictionary<string, int>();
+                foreach (var item in list) {
+                    if (item is not KeyValuePair<object, object> { Key: string axis } pair
+                        || AsInt(pair.Value, references) is not int value || !values.TryAdd(axis, value)) {
+                        return null;
+                    }
+                    if (field == "m_AxisToRankMap" && pair.Value is PrimitiveValue { Value: int, Length: 4 } scalar
+                        && GetValue(part, "$range:m_AxisToRankMap") is OwlFieldRange range
+                        && scalar.ValueOffset >= range.PayloadOffset && scalar.ValueOffset + 4 <= range.End) {
+                        offsets.Add(axis, scalar.ValueOffset);
+                    }
+                }
+                return values;
+            }
+
+            var shifts = new List<W40KDHShift>();
+            var history = ResolveRef(GetValue(part, "ShiftHistory"), references) as List<object>;
+            foreach (var item in history ?? []) {
+                if (ResolveRef(item, references) is Dictionary<string, object> change
+                    && AsString(GetValue(change, "Axis"), references) is string axis
+                    && AsInt(GetValue(change, "Rank"), references) is int rank) {
+                    shifts.Add(new W40KDHShift(axis, rank, ExtractBlueprintGuid(GetValue(change, "Source"), references),
+                        AsBool(GetValue(change, "AchievedNewMark"), references) == true));
+                }
+            }
+            return new W40KDHAlignment(Map("m_AxisToRankMap"), Map("m_AxisToMarkMap"), shifts, offsets);
+        }
+
         private static OwlRecord ReadRecord(object entry, OwlRecordList list, IReadOnlyDictionary<uint, object> references)
         {
             // A reference to a record owned elsewhere cannot be erased as an inline object.
@@ -668,6 +1349,10 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             TryAdd(W40KDHOwlFeatureWriter.EntityRefType, new[] { "Id" });
             TryAdd(W40KDHOwlFeatureWriter.AttributeType, new[] { "Guid" });
             TryAdd(W40KDHOwlFeatureWriter.SkillType, new[] { "Guid" });
+            TryAdd(W40KDHCreationCatalogue.CareerType, new[] { "Guid" });
+            TryAdd(W40KDHAppearance.PortraitType, new[] { "Guid" });
+            TryAdd(W40KDHAppearance.VoiceType, new[] { "Guid" });
+            TryAdd(W40KDHAppearance.BodyType, new[] { "Guid" });
             TryAdd(W40KDHOwlFeatureWriter.FeatureBlueprintType, new[] { "Guid" });
             foreach (var (name, fields) in W40KDHOwlItemWriter.Layout) TryAdd(name, fields);
             foreach (var type in types) {
@@ -810,6 +1495,13 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
                 unitStats.ProgressionSelections.Add(new W40KDHParsedProgressionSelection {
                     FeatureBlueprint = featureInfo.Guid ?? string.Empty,
+                    PathBlueprint = ExtractBlueprintGuid(GetValue(selectionObj, "Path"), references),
+                    SelectionField = GetValue(selectionObj, "$range:Selection") as OwlFieldRange,
+                    SelectionSpan = ReferenceEquals(selectionRef, selectionObj) && GetValue(selectionObj, "$start") is int start
+                        && GetValue(selectionObj, "$end") is int end ? (start, end) : null,
+                    PathReference = GetValue(selectionObj, "Path") is ObjRef path ? path.Offset : null,
+                    SelectionBlueprint = ExtractBlueprintGuid(GetValue(selectionObj, "Selection"), references),
+                    FeatureReference = GetValue(selectionObj, "Feature") is ObjRef reference ? reference.Offset : null,
                     Level = AsInt(GetValue(selectionObj, "Level"), references),
                     Rank = rank.Value,
                 });
@@ -865,7 +1557,14 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                         }
                         unitStats.FactStatuses.Add(new W40KDHFactStatus(category, blueprint, active,
                             ReadRecord(factRef, unitStats.FactList, references), grantedBy,
-                            AsString(GetValue(factObj, "UniqueId"), references), ReadItemSource(factObj, references)));
+                            AsString(GetValue(factObj, "UniqueId"), references), ReadItemSource(factObj, references)) {
+                            Buff = category == "Buffs" ? new W40KDHBuffState(
+                                AsInt(GetValue(factObj, "Rank"), references),
+                                AsInt(GetValue(factObj, "m_DurationInRounds"), references),
+                                AsInt(GetValue(factObj, "RoundNumber"), references),
+                                AsBool(GetValue(factObj, "m_Expired"), references),
+                                AsBool(GetValue(factObj, "IsSuppressed"), references)) : null
+                        });
                     }
                     continue;
                 }
@@ -878,6 +1577,31 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 var sources = ResolveRef(GetValue(factObj, "m_Sources"), references) as List<object>;
                 var source = GetValue(factObj, "$range:m_Sources") as OwlFieldRange;
                 var first = sources is { Count: > 0 } ? ResolveRef(sources[0], references) as Dictionary<string, object> : null;
+                var savedSources = new List<W40KDHPathSource>();
+                foreach (var item in sources ?? []) {
+                    if (item is not Dictionary<string, object> value || !TypeEq(value, W40KDHOwlFeatureWriter.SourceType)
+                        || GetValue(value, "$start") is not int start || GetValue(value, "$end") is not int end) {
+                        continue;
+                    }
+                    var owner = ResolveRef(GetValue(value, "m_FactRef"), references) as Dictionary<string, object>;
+                    string parent = unitStats.EntityId != null && AsString(GetValue(owner, "EntityId"), references) == unitStats.EntityId
+                        ? AsString(GetValue(owner, "FactId"), references) : null;
+                    savedSources.Add(new(ExtractBlueprintGuid(GetValue(value, "m_Blueprint"), references),
+                        AsInt(GetValue(value, "m_PathRank"), references), AsInt(GetValue(value, "m_FeatureRank"), references),
+                        parent, start, end));
+                }
+                var parentFact = ResolveRef(GetValue(first, "m_FactRef"), references) as Dictionary<string, object>;
+                string parentId = sources is { Count: 1 } && unitStats.EntityId.HasValue()
+                    && AsString(GetValue(parentFact, "EntityId"), references) == unitStats.EntityId
+                    ? AsString(GetValue(parentFact, "FactId"), references) : null;
+                var record = ReadRecord(factRef, unitStats.FactList, references);
+                W40KDHOwlScalar<bool>? activeFlag = null;
+                if (record != null && GetValue(factObj, "$range:IsActive") is OwlFieldRange flag
+                    && flag.LengthOffset >= record.Start && flag.End <= record.End && flag.Length == 3
+                    && bytes.AsSpan(flag.PayloadOffset, 3) is [11, 0, 0 or 1]
+                    && ReadScalar<bool>(factObj, "IsActive") is { } saved && saved.Offset == flag.End - 1) {
+                    activeFlag = saved;
+                }
                 var pathId = first is not null && TypeEq(first, W40KDHOwlFeatureWriter.SourceType)
                     ? (ResolveRef(GetValue(first, "m_Blueprint"), references) as StringValue)?.PathId : null;
                 unitStats.AdvancementPathId ??= (ResolveRef(GetValue(factObj, "m_Blueprint"), references) as StringValue)?.PathId ?? pathId;
@@ -888,9 +1612,22 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 unitStats.ProgressionSelections.Add(new W40KDHParsedProgressionSelection {
                     FeatureBlueprint = featureInfo.Guid,
                     IsFeatureFact = true,
+                    SourceRange = source,
+                    Sources = savedSources.ToArray(),
+                    PathField = GetValue(first, "$range:m_Blueprint") as OwlFieldRange,
+                    PathBlueprint = pathId.HasValue ? ExtractBlueprintGuid(GetValue(first, "m_Blueprint"), references) : null,
+                    PathRank = pathId.HasValue ? AsInt(GetValue(first, "m_PathRank"), references) : null,
+                    GrantBlueprint = ExtractBlueprintGuid(GetValue(first, "m_PathFeatureSource"), references),
+                    GrantField = sources is { Count: 1 } && source != null
+                        && GetValue(first, "$range:m_PathFeatureSource") is OwlFieldRange field
+                        && ContainsField(source, field) && field.Length is 5 or 45 ? field : null,
+                    SingleSource = sources is { Count: 1 },
                     FactId = AsString(GetValue(factObj, "UniqueId"), references),
                     Rank = rank,
-                    Record = ReadRecord(factRef, unitStats.FactList, references),
+                    Record = record,
+                    ParentFactId = parentId,
+                    GrantComponent = AsString(GetValue(first, "m_ComponentId"), references),
+                    ActiveFlag = activeFlag,
                     IsStandalone = isActive && rank == 1 && source is { Length: 1 } && bytes[source.PayloadOffset] == ObjectKindNull
                         && AsBool(GetValue(factObj, "IgnorePrerequisites"), references) == true
                         && ResolveRef(GetValue(factObj, "m_Blueprint"), references) is StringValue { RuntimeType: W40KDHOwlFeatureWriter.FeatureBlueprintType }
@@ -1189,9 +1926,13 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             }
 
             if (typeDef.IsExternal) {
-                var external = (typeDef.Name.StartsWith("Kingmaker.Blueprints.Items.", StringComparison.Ordinal)
-                    || typeDef.Name.StartsWith(DetectiveNamespace + "Blueprint", StringComparison.Ordinal))
-                    && typeDef.Fields is [{ Name: "Guid" }] ? TryReadExternalBlueprint(ref reader, typeDef.Name) : null;
+                bool blueprint = typeDef.Name is FlagBlueprint or EtudeReference
+                    || (typeDef.Name.StartsWith("Kingmaker.Blueprints.Items.", StringComparison.Ordinal)
+                        || typeDef.Name == EtudeRelationships.EtudeType
+                        || typeDef.Name == "Kingmaker.Blueprints.Area.BlueprintArea"
+                        || typeDef.Name.StartsWith(DetectiveNamespace + "Blueprint", StringComparison.Ordinal))
+                        && typeDef.Fields is [{ Name: "Guid" }];
+                var external = blueprint ? TryReadExternalBlueprint(ref reader, typeDef.Name) : null;
                 external ??= ReadExternalObject(ref reader, references, types, typeDef.Name, expectedTypeHint);
                 if (external is StringValue feature && typeDef.Name == W40KDHOwlFeatureWriter.FeatureBlueprintType) {
                     feature.RuntimeType = typeDef.Name;
@@ -1231,6 +1972,15 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 var payloadReader = new SpanReader(payload, payloadOffset, reader.ObjectDepth);
                 try {
                     obj[fieldDef.Name] = ReadFieldPayload(ref payloadReader, references, types, fieldDef.TypeName);
+                    if (payloadReader.Remaining != 0 && (typeDef.Name, fieldDef.Name) is
+                        (PlayerType, "m_UnlockableFlags") or (FlagsManager, "m_UnlockedFlags") or (EtudesType, "m_EtudesData" or "Facts") or (EtudeFactType, "CompletionInProgress")
+                        or (DetectiveNamespace + "ConclusionState", "Made" or "Hidden")
+                        or (DetectiveNamespace + "CaseState", "Status" or "Question" or "Answer" or "Conclusions")
+                        or (DetectiveSystemType, "m_Cases" or "m_Clues" or "m_Addendums" or "m_Conclusions" or "m_Studies")
+                        or (DetectiveNamespace + "ClueState", "Found" or "Hidden" or "Observed")
+                        or (DetectiveNamespace + "AddendumState", "Found" or "Hidden")) {
+                        obj.Remove(fieldDef.RangeKey);
+                    }
                     if (typeDef.Name == ReputationType && fieldDef.Name == "_reputation" && payloadReader.Remaining != 0) {
                         obj.Remove(fieldDef.Name);
                     }
@@ -1242,7 +1992,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 }
             }
 
-            if (typeDef.Name is FeatureFactType or AbilityFactType || typeDef.Name.StartsWith(ItemTypePrefix, StringComparison.Ordinal)) {
+            if (typeDef.Name is FeatureFactType or AbilityFactType or EtudeFactType or FeatureSelectionDataType or AddedModifier or W40KDHOwlFeatureWriter.SourceType || typeDef.Name.StartsWith(ItemTypePrefix, StringComparison.Ordinal)) {
                 obj["$start"] = start;
                 obj["$end"] = reader.AbsolutePosition;
             }
@@ -1344,12 +2094,17 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 var dictEntries = new List<object>(Math.Min(count, 256));
                 for (var i = 0; i < count; i++) {
                     var arity = reader.ReadByte();
-                    if (shortTypeName == W40KDHReputation.DictionaryType && arity != 2) {
-                        throw new InvalidDataException("Invalid OWL reputation tuple.");
+                    if (arity != 2 && shortTypeName is (W40KDHReputation.DictionaryType or FlagDictionary or EtudeDictionary or AxisDictionary)) {
+                        throw new InvalidDataException("Invalid OWL dictionary tuple.");
                     }
-                    var key = shortTypeName == W40KDHReputation.DictionaryType
+                    var key = shortTypeName is W40KDHReputation.DictionaryType or AxisDictionary
                         ? ReadEnumPayload(ref reader) : ReadFieldPayload(ref reader, references, types, keyType);
-                    var value = ReadFieldPayload(ref reader, references, types, valueType);
+                    // ShortTypeName truncates assembly-qualified generic names at the first comma.
+                    var value = shortTypeName switch {
+                        FlagDictionary or AxisDictionary => ReadFieldPayload(ref reader, references, types, "System.Int32"),
+                        EtudeDictionary => ReadEtudeState(ref reader),
+                        _ => ReadFieldPayload(ref reader, references, types, valueType)
+                    };
                     dictEntries.Add(new KeyValuePair<object, object>(key, value));
                 }
                 return dictEntries;
@@ -1473,7 +2228,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 return primitive;
             }
 
-            if (shortType is "Kingmaker.Settings.GameDifficultyOption" or "Kingmaker.AreaLogic.QuestSystem.QuestState"
+            if (shortType is AxisType or "Kingmaker.Blueprints.Base.Gender" or "Kingmaker.Settings.GameDifficultyOption" or "Kingmaker.AreaLogic.QuestSystem.QuestState"
                     or "Kingmaker.AreaLogic.QuestSystem.QuestObjectiveState" or "Kingmaker.Framework.DetectiveSystem.CaseStatus"
                     or "Kingmaker.UnitLogic.Parts.CompanionState" or "Kingmaker.UnitLogic.Parts.CompanionExState"
                 || shortType.Contains("StatType", StringComparison.Ordinal)) {
@@ -1574,16 +2329,29 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             }
         }
 
+        private static object ReadEtudeState(ref SpanReader reader)
+        {
+            int start = reader.AbsolutePosition;
+            string state = ReadEnumPayload(ref reader);
+            // Only direct, non-nullable enum names with a one-byte length are writable.
+            if (state is "Started" or "Completed" or "PreStarted" or "PreCompleted" && reader.AbsolutePosition - start == 4 + state.Length) {
+                return new StringValue(state, start + 4, state.Length);
+            }
+            return state;
+        }
+
         private static string ReadEnumPayload(ref SpanReader reader, bool nullable = false)
         {
             var typeId = reader.ReadUInt16();
             if ((typeId & ~NullableBit) != 13) throw new InvalidOperationException("Expected enum payload.");
-            if (nullable || (typeId & NullableBit) != 0) {
-                var hasValue = reader.ReadByte();
-                if (hasValue == 0) return null;
+            // In OWL v3 the named/numeric encoding marker precedes nullable presence.
+            byte encoding = reader.ReadByte();
+            if ((nullable || (typeId & NullableBit) != 0) && reader.ReadByte() == 0) {
+                return null;
             }
-            // OWL v3 uses a zero encoding marker for an enum written by name.
-            if (reader.ReadByte() != 0) throw new InvalidDataException("Unsupported OWL enum encoding.");
+            if (encoding != 0) {
+                throw new InvalidDataException("Unsupported OWL enum encoding.");
+            }
             var length = Read7BitEncodedInt(ref reader);
             var payload = reader.ReadSpan(length, out _);
             return Encoding.UTF8.GetString(payload);
@@ -1656,6 +2424,9 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 var content = typeName.Substring(typeName.IndexOf("[[", StringComparison.Ordinal) + 2);
                 var end = content.LastIndexOf("]]", StringComparison.Ordinal);
                 if (end > 0) return content.Substring(0, end);
+                if (content == "System.String") {
+                    return content;
+                }
             }
 
             if (expectedTypeHint?.EndsWith("[]", StringComparison.Ordinal) == true) {

@@ -19,12 +19,13 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             W40KRTStoryGuide Snapshot() => new(player, etudes, characters);
             return [
                 Object("Companions", [Tabs(() => Snapshot().Pages(Companions, false))]),
-                Object("Romances", [Tabs(() => Snapshot().Pages(Romances, true))])
+                Object("Romances", [Tabs(() => Snapshot().Pages(Romances, true))]),
+                Object("Decisions", [Tabs(() => [Snapshot().ArgentaDecision(player, Snapshot)])])
             ];
         }
 
-        private readonly ILookup<string, string> _states;
-        private readonly HashSet<string> _playing;
+        private readonly ILookup<string, KeyValuePairModel<string>> _states;
+        private readonly ILookup<string, EtudeFactItemModel> _facts;
         private readonly ILookup<string, int> _flags;
         private readonly ILookup<string, string> _quests;
         private readonly HashSet<string> _answers;
@@ -33,9 +34,8 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         private W40KRTStoryGuide(PlayerModel player, IGameStateEtudes etudes, IReadOnlyList<IGameUnitModel> characters)
         {
             var comparer = StringComparer.OrdinalIgnoreCase;
-            _states = etudes.Entries.ToLookup(e => e.Key, e => e.Value, comparer);
-            _playing = etudes.Facts.Where(f => f.IsActive && !f.IsCompleted && !f.CompletionInProgress
-                && _states[f.Blueprint].Contains(EtudeStates.Started)).Select(f => f.Blueprint).ToHashSet(comparer);
+            _states = etudes.EntriesById;
+            _facts = etudes.FactsById;
             _flags = (player.UnlockableFlags?.Items?.AsEnumerable() ?? []).ToLookup(f => f.Key, f => f.Value, comparer);
             _quests = player.QuestBook.Facts.Items.OfType<QuestFactItemModel>().ToLookup(q => q.Blueprint, q => q.State, comparer);
             var dialog = player.GetAccessor().UnderlyingObject["m_Dialog"] as JObject;
@@ -44,7 +44,10 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 .ToLookup(c => c.Blueprint, c => c.Companion.State, comparer);
         }
 
-        private bool Recorded(string id) => _playing.Contains(id) || _states[id].Contains(EtudeStates.Completed);
+        private bool Playing(string id) => _states[id].Any(e => e.Value == EtudeStates.Started)
+            && _facts[id].Any(f => f.IsActive && !f.IsCompleted && !f.CompletionInProgress);
+
+        private bool Recorded(string id) => Playing(id) || _states[id].Any(e => e.Value == EtudeStates.Completed);
 
         private IReadOnlyList<IGameDataObject> Pages(Story[] stories, bool romances)
         {
@@ -58,19 +61,19 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 }
                 summary.Add(status);
                 List<IGameData> content = [Checklist("Current status", [status])];
-                if (quests.Length > 0) {
-                    content.Add(Checklist("Related quests", quests));
-                }
-                if (story.Counters.Length > 0) {
-                    content.Add(Checklist("Story counters", story.Counters.Select(Counter).ToArray()));
-                }
                 if (story.Choices.Length > 0) {
                     content.Add(Object("Dialogue choices · spoilers", [
                         Message("Examples from the game scripts. A choice without a saved answer may be unavailable or already past."),
                         Checklist("Choices and effects", story.Choices.Select(c => new GameDataCheck(c.Summary, c.Effect,
                             c.Effect is "Failure" or "End" ? Warning : Neutral,
                             _answers.Contains(c.Id) ? "Selected in this save" : null)).ToArray())
-                    ], isCollapsable: true));
+                    ], isCollapsable: romances));
+                }
+                if (quests.Length > 0) {
+                    content.Add(Checklist("Related quests", quests));
+                }
+                if (story.Counters.Length > 0) {
+                    content.Add(Checklist("Story counters", story.Counters.Select(Counter).ToArray()));
                 }
                 var markers = story.Milestones.Concat(story.Route?.Endings ?? []).Concat(story.Route?.Breakups ?? []);
                 if (story.Route != null) {
@@ -78,13 +81,13 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 }
                 content.Add(Object("Story milestones · spoilers", [
                     Checklist("Etudes", markers.Select(m => new GameDataCheck(m.Label,
-                        _playing.Contains(m.Id) ? "Playing" : _states[m.Id].FirstOrDefault() ?? "Not recorded",
+                        Playing(m.Id) ? "Playing" : _states[m.Id].FirstOrDefault()?.Value ?? "Not recorded",
                         !Recorded(m.Id) ? Neutral : story.Route?.Breakups.Contains(m) == true ? Warning : Complete, m.Key)).ToArray())
                 ], isCollapsable: true));
                 pages.Add(Object(story.Name, content));
             }
             List<IGameData> overview = [
-                Message("These read-only guides show saved progress. Counters reflect individual decisions and cannot guarantee an ending.")
+                Message("Recorded milestones show which choices have taken effect. Later events can still change an ending.")
             ];
             if (romances) {
                 overview.Add(Jealousy());
@@ -106,13 +109,86 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 : roster.Contains(CompanionPartState.Remote) ? "Remote"
                 : roster.Contains(CompanionPartState.ExCompanion) ? "Former companion"
                 : null;
-            if (status == null && !story.Quests.Any(q => _quests.Contains(q.Id)) && !story.Milestones.Any(m => Recorded(m.Id))) {
+            if (status == null && !story.Counters.Any(c => _flags.Contains(c.Id))
+                && !story.Choices.Any(c => _answers.Contains(c.Id)) && !story.Quests.Any(q => _quests.Contains(q.Id)) && !story.Milestones.Any(m => Recorded(m.Id))) {
                 return null;
             }
             bool failed = quests.Any(q => q.State == Failed);
             string detail = quests.Length == 0 ? null : $"{quests.Count(q => q.State == Complete)} of {quests.Length} tracked quests completed";
+            var records = story.Milestones.Where(m => Recorded(m.Id)).Select(m => m.Label).ToArray();
+            if (records.Length > 0) {
+                detail = string.Join(" · ", records);
+            }
+            else if (story.Name == "Argenta") {
+                detail = ArgentaDirection(story);
+            }
             return new(story.Name, status ?? "Story recorded", failed ? Warning : Neutral,
                 failed ? detail + " · Quest failed" : detail);
+        }
+
+        // The three Argenta_CountSum etudes each require two strict GreaterThan checks.
+        private string ArgentaDirection(Story story)
+        {
+            if (story.Counters.Any(c => _flags[c.Id].Count() > 1)) {
+                return "Conflicting counter records";
+            }
+            if (!story.Counters.Any(c => _flags.Contains(c.Id))) {
+                return "No direction recorded";
+            }
+            int highest = story.Counters.Max(c => _flags[c.Id].FirstOrDefault());
+            var leaders = story.Counters.Where(c => _flags[c.Id].FirstOrDefault() == highest).ToArray();
+            return leaders.Length == 1 ? $"{leaders[0].Label} leads ({highest})" : $"Tied at {highest}";
+        }
+
+        private IGameDataObject ArgentaDecision(PlayerModel player, Func<W40KRTStoryGuide> snapshot)
+        {
+            var story = Companions.Single(c => c.Name == "Argenta");
+            var milestones = story.Milestones.Where(m => Recorded(m.Id)).Select(m => m.Label).ToArray();
+            var content = new List<IGameData> {
+                Message(milestones.Length > 0 ? "Recorded alignment · " + string.Join(" · ", milestones) : ArgentaDirection(story)),
+                Message("For Argenta’s alignment in Driven, a counter must beat both others to pass its comparison. A tie passes none of the tied comparisons."),
+                Checklist("Choices that influence Argenta", story.Choices.Select(c => new GameDataCheck(c.Summary, c.Effect,
+                    _answers.Contains(c.Id) ? Complete : Neutral, _answers.Contains(c.Id) ? "Selected in this save" : "Selection unconfirmed")).ToArray()),
+                Checklist("Current counters", story.Counters.Select(Counter).ToArray())
+            };
+            bool Closed(W40KRTStoryGuide g) => g._quests[story.Quests[^1].Id].Any(q => q is "Failed" or "Completed")
+                || story.Milestones.Any(m => g._states.Contains(m.Id) || g._facts.Contains(m.Id))
+                // CountSum records start together before Driven. Only the final group closes the comparison.
+                || g._states.Contains("eefaffe5dfa94722b18fbffa332f628b");
+            if (Closed(this)) {
+                content.Add(Message("Driven has ended or the alignment evaluation already has saved records. Changing counters alone may no longer affect it."));
+            }
+            else if (story.Counters.Any(c => _flags.Contains(c.Id)) && story.Counters.All(c => _flags[c.Id].Count() <= 1)
+                && player.UnlockableFlags?.GetAccessor().UnderlyingObject["m_UnlockedFlags"] is JArray) {
+                foreach (var counter in story.Counters) {
+                    int highestOther = story.Counters.Where(c => c != counter).Max(c => _flags[c.Id].FirstOrDefault());
+                    if (highestOther == int.MaxValue || _flags[counter.Id].FirstOrDefault() > highestOther) {
+                        continue;
+                    }
+                    int target = highestOther + 1;
+                    string previous = _flags.Contains(counter.Id) ? _flags[counter.Id].Single().ToString() : "absent";
+                    bool Allowed()
+                    {
+                        var current = snapshot();
+                        return !Closed(current) && story.Counters.All(c => _flags[c.Id].SequenceEqual(current._flags[c.Id]));
+                    }
+                    content.Add(Recommendation($"Give {counter.Label} the lead",
+                        $"Change {counter.Label} from {previous} to {target}. Other counters and dialogue history stay unchanged. Later choices can change the lead.",
+                        GameDataMessageType.Warning, Action($"Set {counter.Label} to {target}", () => {
+                            if (!Allowed()) {
+                                return;
+                            }
+                            var items = player.UnlockableFlags.Items;
+                            var flag = items.FirstOrDefault(f => string.Equals(f.Key, counter.Id, StringComparison.OrdinalIgnoreCase));
+                            if (flag == null) {
+                                flag = items.Add();
+                                flag.Key = counter.Id;
+                            }
+                            flag.Value = target;
+                        }, Allowed)));
+                }
+            }
+            return Object("Argenta · Driven", content);
         }
 
         private GameDataCheck RomanceStatus(Story story)
@@ -120,7 +196,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             var route = story.Route;
             var breakup = route.Breakups.FirstOrDefault(b => Recorded(b.Id));
             var ending = route.Endings.FirstOrDefault(e => Recorded(e.Id));
-            bool active = _playing.Contains(route.ActiveId);
+            bool active = Playing(route.ActiveId);
             if (breakup != null) {
                 return new(story.Name, active || ending != null ? "Conflicting records" : "Ended", Warning, breakup.Label);
             }
@@ -130,7 +206,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             if (active) {
                 return new(story.Name, "Active", Complete);
             }
-            return _states[route.ActiveId].FirstOrDefault() switch {
+            return _states[route.ActiveId].FirstOrDefault()?.Value switch {
                 EtudeStates.Completed or EtudeStates.PreCompleted => new(story.Name, "Closed", Neutral, "The route may have closed without starting."),
                 EtudeStates.Started or EtudeStates.PreStarted => new(story.Name, "Inactive", Neutral, "No playing romance fact"),
                 _ => new(story.Name, "No start recorded", Neutral, "Availability depends on story choices and installed content")
@@ -141,17 +217,17 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         {
             // Chapter IV's Jealousy_preparation counts these eight route etudes.
             // RomanceCount_flag can be absent or stale outside that event.
-            int active = Romances.Count(s => _playing.Contains(s.Route.ActiveId));
+            int active = Romances.Count(s => Playing(s.Route.ActiveId));
             string title = active == 1 ? "1 active romance" : $"{active} active romances";
             if (Recorded(JealousyScene)) {
-                return Recommendation(title, _playing.Contains(JealousyScene)
+                return Recommendation(title, Playing(JealousyScene)
                     ? "The jealousy conversation is active." : "The jealousy conversation is recorded as completed.");
             }
             if (Recorded(JealousyEvent)) {
                 return Recommendation(title, "The jealousy event has triggered. The conversation has no completion record.");
             }
             return Recommendation(title, active >= 2
-                ? "Chapter IV checks for two or more romances. Keep a separate save before the jealousy conversation, where choosing one partner can end other routes."
+                ? "Chapter IV checks for two or more romances. Choosing one partner during the jealousy conversation can end other routes."
                 : "The Chapter IV jealousy event checks for at least two active romances.");
         }
 

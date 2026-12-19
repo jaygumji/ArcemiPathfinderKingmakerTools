@@ -32,10 +32,14 @@ namespace Arcemi.Models
         {
             return typeIdLookup.TryGetValue(id, out var type) ? type : new BlueprintType("<Unknown>", id.ToString());
         }
-        public BlueprintType GetType(string fullName)
+        public virtual BlueprintType GetType(string fullName)
         {
             return typeFullNameLookup.TryGetValue(fullName, out var type) ? type : new BlueprintType("<Unknown>", fullName);
         }
+
+        private Lazy<Task<EtudeRelationships>> _relationships;
+        public Task<EtudeRelationships> GetEtudeRelationshipsAsync() =>
+            _relationships?.Value ?? Task.FromResult(new EtudeRelationships());
 
         public bool IsEmpty => _entryLookup.Count == 0;
 
@@ -107,6 +111,7 @@ namespace Arcemi.Models
 
         public void SetEntries(IReadOnlyList<BlueprintMetadataEntry> entries)
         {
+            _relationships = null;
             _entries = entries;
             var lookup = new Dictionary<string, BlueprintMetadataEntry>(StringComparer.Ordinal);
             var byType = new Dictionary<BlueprintType, List<BlueprintMetadataEntry>>();
@@ -163,6 +168,9 @@ namespace Arcemi.Models
             SetEntries(cheatdata.Entries);
 
             await OnAfterSetupAsync(args);
+            var catalog = _entries;
+            _relationships = new Lazy<Task<EtudeRelationships>>(() =>
+                Task.Run(() => EtudeRelationships.Load(args.GameFolder, args.Game, catalog)));
         }
 
         protected virtual BlueprintName ResolveName(BlueprintMetadataEntry entry)

@@ -74,7 +74,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
         internal const string FeatureBlueprintType = "Kingmaker.UnitLogic.Progression.Features.BlueprintFeature";
 
-        internal byte[] CreateFeature(string owner, string id, string blueprint, string blueprintType, string component, int rank, uint? pathId = null)
+        internal byte[] CreateFeature(string owner, string id, string blueprint, string blueprintType, string component, int rank, uint? pathId = null, int pathRank = -1)
         {
             var blueprintObjectId = NextId();
             var blueprintObject = Object(blueprintType, blueprintObjectId, W40KDHOwlWriter.EncodeString(blueprint));
@@ -86,17 +86,17 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             var absentEnum = new byte[] { 13, 128, 0, 0 };
             var param = Object("Kingmaker.UnitLogic.Levelup.Obsolete.Blueprints.Selection.FeatureParam", Null, absentEnum, absentEnum);
 
-            var sources = pathId.HasValue ? AdvancementSource(pathId.Value, rank) : Null;
+            var sources = pathId.HasValue ? AdvancementSource(pathId.Value, rank, pathRank) : Null;
             return Object("Kingmaker.UnitLogic.Feature", Null, components, sources, Null, W40KDHOwlWriter.EncodeString(id), blueprintObject,
                 Boolean(true), EmptyFactRef(), Null, context, Int32(rank), Boolean(false), param, Boolean(true), Boolean(false));
         }
 
         // Feature.SetSamePathSource copies only sources with a real path and both ranks.
         // Keep editor grants outside the level-up grid (including rank zero at character creation).
-        private byte[] AdvancementSource(uint pathId, int rank) =>
+        internal byte[] AdvancementSource(uint pathId, int rank, int pathRank = -1) =>
             List(SourceListType, Object(SourceType, Object(EntityRefType, W40KDHOwlWriter.EncodeString(null)),
                 EmptyFactRef(), W40KDHOwlWriter.EncodeString(null), new byte[] { 13, 128, 0, 0 },
-                Reference(pathId), Reference(pathId), NullableInt32(-1), NullableInt32(rank)));
+                Reference(pathId), Reference(pathId), NullableInt32(pathRank), NullableInt32(rank)));
 
         private static byte[] NullableInt32(int value)
         {

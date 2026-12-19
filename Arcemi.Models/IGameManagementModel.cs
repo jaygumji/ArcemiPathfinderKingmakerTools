@@ -12,6 +12,7 @@ namespace Arcemi.Models
         IGameDataObject Overview { get; }
         IGameDataObject Resources { get; }
         IGameDataObject Places { get; }
+        IReadOnlyList<IGameDataObject> AdditionalPages => System.Array.Empty<IGameDataObject>();
     }
 
     public interface IGameManagementTaskModelEntry

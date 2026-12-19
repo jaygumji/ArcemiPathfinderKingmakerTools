@@ -14,6 +14,7 @@ namespace Arcemi.Models
         public int TriggeredOn { get => A.Value<int>(); set => A.Value(value); }
         //public object Solver { get => A.Value<object>(); set => A.Value(value); }
         public string SolverLeader { get => A.Value<string>(); set => A.Value(value); }
+        public int? SelectedSolutionIndex => A.Value<int?>();
         public int SolutionCheck { get => A.Value<int>(); set => A.Value(value); }
         public int SolvedInDays { get => A.Value<int>(); set => A.Value(value); }
         public bool IsShow { get => A.Value<bool>(); set => A.Value(value); }

@@ -51,5 +51,12 @@ else {
                 </Content>
             </Tab>
         }
+        @foreach (var extraPage in Session.Game.Management.AdditionalPages) {
+            <Tab Name="@extraPage.Name">
+                <Content>
+                    <GameData Data="@extraPage" ShowHeader="false" ActionInvoked="StateHasChanged" />
+                </Content>
+            </Tab>
+        }
     </TabControl>
 }

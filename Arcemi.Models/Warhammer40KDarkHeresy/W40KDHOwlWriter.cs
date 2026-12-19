@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -8,6 +9,19 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
     internal static class W40KDHOwlWriter
     {
+        internal static Dictionary<uint, List<int>> IndexReferences(byte[] bytes, OwlFieldRange scene)
+        {
+            // Include opaque fields in the reference check. Ambiguous byte matches disable deletion.
+            var references = new Dictionary<uint, List<int>>();
+            for (var i = scene.PayloadOffset; i <= bytes.Length - 5; i++) {
+                if (bytes[i] != 1) continue;
+                var id = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(i + 1));
+                if (!references.TryGetValue(id, out var offsets)) references.Add(id, offsets = new List<int>());
+                offsets.Add(i);
+            }
+            return references;
+        }
+
         internal static byte[] ApplyEdits(byte[] source, List<(int Start, int End, byte[] Value)> changes)
         {
             using var output = new MemoryStream();

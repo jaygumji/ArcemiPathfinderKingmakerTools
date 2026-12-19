@@ -13,6 +13,7 @@ namespace Arcemi.SaveGameEditor.Models
             _reports = reports;
         }
 
+        public bool WorldStateWarningDismissed { get; set; }
         public bool IsBusy { get; private set; }
 
         public async Task ExecuteAsync(Func<Task> action, [CallerMemberName] string operation = null)

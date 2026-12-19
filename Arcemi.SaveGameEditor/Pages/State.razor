@@ -1,5 +1,7 @@
 ﻿@page "/State"
 @inject IEditFileSession Session
+@inject IGameResourcesProvider Resources
+@inject Arcemi.SaveGameEditor.Models.StateManager EditorState
 
 @if (!Session.IsOpen) {
     <p><em>Save file not loaded.</em></p>
@@ -8,7 +10,22 @@ else if (!Session.Game.State.IsSupported) {
     <p><em>Not available.</em></p>
 }
 else {
-    <TabControl StartIndex="0">
+    @if (Session.CanEdit && !EditorState.WorldStateWarningDismissed) {
+        <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+            <span class="oi oi-warning" aria-hidden="true"></span>
+            <span>Changing story records can interrupt quests. Direct edits do not replay events or update related records automatically.</span>
+            <button class="btn btn-sm btn-outline-dark ms-auto" @onclick="() => EditorState.WorldStateWarningDismissed = true">Got it</button>
+        </div>
+    }
+    @if (_source != null) {
+        <div class="mb-2">
+            <button class="btn btn-sm btn-outline-secondary" @onclick="ReturnToSource">← Back to @Session.Game.State.EtudeIndex.Name(_source)</button>
+            @if (_message != null) {
+                <span role="status">@_message</span>
+            }
+        </div>
+    }
+    <TabControl @ref="_tabs" StartIndex="0" OnIndexChanged="ClearFocus">
         @if (Session.Game.Definition == GameDefinition.Pathfinder_WrathOfTheRighteous || Session.Game.Definition == GameDefinition.Pathfinder_Kingmaker) {
             <Tab Name="Vendors">
                 <Content>
@@ -19,35 +36,95 @@ else {
         @if (Session.Player?.UnlockableFlags?.Items != null) {
             <Tab Name="Flags">
                 <Content>
-                    <StateFlagsView />
+                    <StateFlagsView @key="_focus" InitialSearch="@_focus" OnEtudes="Related" />
                 </Content>
             </Tab>
         }
-        @if (Session.Game.State.Etudes is { } etudes) {
+        @if (Session.Game.State.EtudeIndex is { } etudes) {
             <Tab Name="Etudes">
                 <Content>
-                    <StateEtudesView Model="@etudes" />
+                    <StateEtudesView @key="(etudes, _related, _initial)" Model="@etudes" RelatedId="@_related" InitialId="@_initial" OnStory="OpenStory" />
                 </Content>
             </Tab>
         }
         @if (Session.Game.State.QuestBook is not null) {
             <Tab Name="Quests Started">
                 <Content>
-                    <QuestView EnableSpoilerAlert="true" Quests="Session.Game.State.QuestBook.Entries.Where(q => !q.IsCompleted)" />
+                    <QuestView @key="_focus" Focus="@_focus" OnEtudes="Related" EnableSpoilerAlert="true" Quests="Session.Game.State.QuestBook.Entries.Where(q => !q.IsCompleted)" />
                 </Content>
             </Tab>
             <Tab Name="Quests Completed">
                 <Content>
-                    <QuestView EnableSpoilerAlert="false" Quests="Session.Game.State.QuestBook.Entries.Where(q => q.IsCompleted)" />
+                    <QuestView @key="_focus" Focus="@_focus" OnEtudes="Related" EnableSpoilerAlert="false" Quests="Session.Game.State.QuestBook.Entries.Where(q => q.IsCompleted)" />
                 </Content>
             </Tab>
         }
         @foreach (var sect in Session.Game.State.Sections) {
             <Tab Name="@sect.Name">
                 <Content>
-                    <GameData Data="@sect" ShowHeader="false"></GameData>
+                    @if (sect.Properties is [GameDataTable { FlagId: not null } flags]) {
+                        <StateFlagTable @key="(flags, _focus)" Data="flags" InitialSearch="@_focus" OnEtudes="Related" />
+                    }
+                    else {
+                        <GameData Data="@sect" ShowHeader="false" />
+                    }
                 </Content>
             </Tab>
         }
     </TabControl>
+}
+
+
+@code {
+    private TabControl _tabs;
+    private string _source, _focus, _related, _initial, _message;
+    private EventCallback<string> Related => Session.Game.State.EtudeIndex == null
+        ? default : EventCallback.Factory.Create<string>(this, OpenEtudes);
+
+    private void ClearFocus()
+    {
+        _source = _focus = _related = _initial = _message = null;
+    }
+
+    private void OpenEtudes(string id)
+    {
+        ClearFocus();
+        _related = id;
+        _tabs.ShowTab("Etudes");
+    }
+
+    private void ReturnToSource()
+    {
+        string id = _source;
+        ClearFocus();
+        _initial = id;
+        _tabs.ShowTab("Etudes");
+    }
+
+    private void OpenStory((string Source, EtudeStoryReference Reference) target)
+    {
+        ClearFocus();
+        _source = target.Source;
+        _focus = target.Reference.Id;
+        if (target.Reference.Kind == "Flag") {
+            if (Session.Player?.UnlockableFlags?.Items?.Any(f => f.Key == _focus) != true
+                && !(Session.Player?.UnlockableFlags?.Items != null && Resources.Blueprints.TryGet(_focus, out var entry)
+                    && entry.Type == Resources.Blueprints.GetType(BlueprintTypeId.UnlockableFlag)
+                    && entry is not BlueprintMetadataEntry { IsLegacy: true })
+                && !Session.Game.State.Sections.Any(s => s.Properties.OfType<GameDataTable>().Any(t => t.FlagId != null && (t.Rows.Any(row => t.FlagId(row) == _focus)
+                    || t.FlagEditor?.Locked.Rows.Any(row => t.FlagId(row) == _focus) == true)))) {
+                _message = $"No saved flag entry found for {Session.Game.State.EtudeIndex.Name(_focus)}.";
+                return;
+            }
+            _tabs.ShowTab("Flags");
+            return;
+        }
+        var quest = Session.Game.State.QuestBook?.Entries.FirstOrDefault(q =>
+            q.Blueprint == _focus || q.Objectives.Any(o => o.Blueprint == _focus));
+        if (quest == null) {
+            _message = $"No saved quest entry found for {Session.Game.State.EtudeIndex.Name(_focus)}.";
+            return;
+        }
+        _tabs.ShowTab(quest.IsCompleted ? "Quests Completed" : "Quests Started");
+    }
 }

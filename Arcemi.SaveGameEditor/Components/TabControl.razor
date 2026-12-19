@@ -39,6 +39,14 @@
         CurrentIndex = StartIndex;
     }
 
+    public void ShowTab(string name)
+    {
+        if (Tabs.FirstOrDefault(t => t.Name == name) is { } tab) {
+            CurrentIndex = tab.Index;
+            StateHasChanged();
+        }
+    }
+
     private async Task SelectTabAsync(ITabControl tab)
     {
         var newIndex = tab.Index;
