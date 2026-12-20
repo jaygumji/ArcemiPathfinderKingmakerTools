@@ -27,7 +27,8 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         private readonly ILookup<string, KeyValuePairModel<string>> _states;
         private readonly ILookup<string, EtudeFactItemModel> _facts;
         private readonly ILookup<string, int> _flags;
-        private readonly ILookup<string, string> _quests;
+        private readonly int _chapter;
+        private readonly ILookup<string, QuestFactItemModel> _quests;
         private readonly HashSet<string> _answers;
         private readonly ILookup<string, string> _roster;
 
@@ -37,7 +38,8 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             _states = etudes.EntriesById;
             _facts = etudes.FactsById;
             _flags = (player.UnlockableFlags?.Items?.AsEnumerable() ?? []).ToLookup(f => f.Key, f => f.Value, comparer);
-            _quests = player.QuestBook.Facts.Items.OfType<QuestFactItemModel>().ToLookup(q => q.Blueprint, q => q.State, comparer);
+            _chapter = player.Chapter;
+            _quests = player.QuestBook.Facts.Items.OfType<QuestFactItemModel>().ToLookup(q => q.Blueprint, comparer);
             var dialog = player.GetAccessor().UnderlyingObject["m_Dialog"] as JObject;
             _answers = ((dialog?["SelectedAnswers"] as JArray)?.Values<string>() ?? []).ToHashSet(comparer);
             _roster = characters.Where(c => c.Companion?.IsSupported == true)
@@ -61,17 +63,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 }
                 summary.Add(status);
                 List<IGameData> content = [Checklist("Current status", [status])];
-                if (story.Choices.Length > 0) {
-                    content.Add(Object("Dialogue choices · spoilers", [
-                        Message("Examples from the game scripts. A choice without a saved answer may be unavailable or already past."),
-                        Checklist("Choices and effects", story.Choices.Select(c => new GameDataCheck(c.Summary, c.Effect,
-                            c.Effect is "Failure" or "End" ? Warning : Neutral,
-                            _answers.Contains(c.Id) ? "Selected in this save" : null)).ToArray())
-                    ], isCollapsable: romances));
-                }
-                if (quests.Length > 0) {
-                    content.Add(Checklist("Related quests", quests));
-                }
+                AddGuidance(content, story, quests);
                 if (story.Counters.Length > 0) {
                     content.Add(Checklist("Story counters", story.Counters.Select(Counter).ToArray()));
                 }
@@ -119,6 +111,15 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             if (records.Length > 0) {
                 detail = string.Join(" · ", records);
             }
+            else if (story.Name == "Cassia" && story.Counters.All(c => _flags.Contains(c.Id))) {
+                // Cassia_States breaks ties in favour of Freedom, then Not me, then Hatred.
+                int Score(string key) => _flags[story.Counters.Single(c => c.Key == key).Id].First();
+                int freedom = Score("Cassi_Freedom");
+                int hatred = Score("Cassi_Hatred");
+                int notMe = Score("Cassi_NotMe");
+                string direction = freedom >= Math.Max(hatred, notMe) ? "Freedom" : notMe >= hatred ? "Not me" : "Hatred";
+                detail = $"Current direction · {direction}";
+            }
             else if (story.Name == "Argenta") {
                 detail = ArgentaDirection(story);
             }
@@ -151,7 +152,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                     _answers.Contains(c.Id) ? Complete : Neutral, _answers.Contains(c.Id) ? "Selected in this save" : "Selection unconfirmed")).ToArray()),
                 Checklist("Current counters", story.Counters.Select(Counter).ToArray())
             };
-            bool Closed(W40KRTStoryGuide g) => g._quests[story.Quests[^1].Id].Any(q => q is "Failed" or "Completed")
+            bool Closed(W40KRTStoryGuide g) => g._quests[story.Quests[^1].Id].Any(q => q.State is "Failed" or "Completed")
                 || story.Milestones.Any(m => g._states.Contains(m.Id) || g._facts.Contains(m.Id))
                 // CountSum records start together before Driven. Only the final group closes the comparison.
                 || g._states.Contains("eefaffe5dfa94722b18fbffa332f628b");
@@ -239,7 +240,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             var provider = GameDefinition.Warhammer40K_RogueTrader.Resources.Blueprints;
             string label = provider.TryGetName(quest.Id, out var name) && !string.IsNullOrWhiteSpace(name)
                 && name != quest.Key && name != quest.Key.AsDisplayable() && name != quest.Id ? name : quest.Label;
-            string state = _quests[quest.Id].FirstOrDefault();
+            string state = _quests[quest.Id].FirstOrDefault()?.State;
             return new(label, state ?? "Not recorded", state switch {
                 "Completed" => Complete,
                 "Failed" => Failed,

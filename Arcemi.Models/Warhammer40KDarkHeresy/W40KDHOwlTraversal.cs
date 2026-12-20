@@ -235,7 +235,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             { DialogType, new(StringComparer.Ordinal) { "SelectedAnswers", "ShownCues", "ShownDialogs", "ShownAnswerLists" } },
             { QuestBookType, new HashSet<string>(StringComparer.Ordinal) { "Facts" } },
             { QuestType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "m_State", "PersistentObjectives" } },
-            { QuestObjectiveType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "m_State", "IsActive", "m_NeedToAttention" } },
+            { QuestObjectiveType, new HashSet<string>(StringComparer.Ordinal) { "m_Blueprint", "m_State", "m_IsVisible", "IsActive", "m_NeedToAttention" } },
             { ReputationType, new(StringComparer.Ordinal) { "_reputation" } },
             { W40KDHReputation.DescriptionType, new(StringComparer.Ordinal) { "Respect", "Fear" } },
             { DetectiveNamespace + "CaseState", new(StringComparer.Ordinal) { "Status", "Question", "Answer", "CorrectConclusionsCount" } },
@@ -764,7 +764,8 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                     }
                     var objectiveBlueprint = ExtractBlueprintGuid(GetValue(objective, "m_Blueprint"), references);
                     if (objectiveBlueprint.HasValue()) {
-                        var entry = new W40KDHQuestObjective(objectiveBlueprint, AsString(GetValue(objective, "m_State"), references));
+                        var entry = new W40KDHQuestObjective(objectiveBlueprint, AsString(GetValue(objective, "m_State"), references),
+                            AsBool(GetValue(objective, "m_IsVisible"), references) == true);
                         if (parents != null && field != null && ContainsField(parents[^1], field) && ReferenceEquals(objectiveRef, objective)
                             && ReferenceEquals(GetValue(quest, "PersistentObjectives"), objectives)) {
                             entry.Bind(bytes, [.. parents, field], Range(objective, "m_State"),

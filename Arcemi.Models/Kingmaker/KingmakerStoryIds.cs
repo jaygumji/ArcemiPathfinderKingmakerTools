@@ -1,0 +1,71 @@
+namespace Arcemi.Models.Kingmaker
+{
+    internal static class KingmakerStoryIds
+    {
+        internal const string AmiriFinalChoice = "b188eddafa78cd94cb7dce091159809c";
+        internal const string BarbarianNewChief = "01b57b8e5cb1f1f4dbbd29f7ddeed984";
+        internal const string ValerieGuilty = "d2834c28d644d424a964a1d71d8bf462";
+        internal const string ValerieNotGuilty = "7bb53828906922d4bbc203aca0c918b4";
+        internal const string ValerieVerdict = "df9a0ecee9208704ea9bb76315f9922d";
+        internal const string HarrimQ3Done = "985889326c4fff840b6ad83820cc7575";
+        internal const string JaethalQ3Done = "3cb91907b2039604c952c8f462e31433";
+        internal const string OctaviaStoryEnd = "3835e4eb8ea44124ab1a868bca722736";
+        internal const string RegongarStoryEnd = "7977fc43553dedd459af7cab4aa62b65";
+        internal const string TristianStoryEnd = "221b56d3ddf504f4a814f7e9a54f77b7";
+        internal const string EkunQ2Done = "8f8e3b166e44ee44f863a48e630bfa77";
+        internal const string JubilostImmortalityGift = "4f41c7f7044c38f45a1d8893940dfe03";
+        internal const string NokNokHeroFinal = "1181448797f412a4182184c2f5781d2c";
+        internal const string NokNokJesterFinal = "1b9274e36f387a04c86791319ffcaf08";
+        internal const string LinziFinalChaotic = "0ff5f752fbb2a024f806a285899e6f45";
+        internal const string LinziFinalBad = "d641af8f4da13984ab68a6e4b559daf7";
+        internal const string LinziFinalGood = "7c55cbceef011e94382ec6f253aebedd";
+        internal const string DLC1QuestFinalState = "0cc2eda90d8e55d469c14b95b7bc0045";
+        internal const string TartukCompanion = "3e8c0a0a58cdea6438783fdad425a6e7";
+        internal const string Chapter7Finale = "e41c3b9084aac1a45bd53146e0b71125";
+        internal const string Chapter6Finale = "12bbd5b3f4e64dc48a1d5c944655e358";
+        internal const string VordakaiSaved = "6f06ceb7c8de7484e85bf9341ffe41cd";
+        internal const string DLC2Ending = "e423d5fc60c5eb34bafc3fd3406473d5";
+        internal const string ValerieRomanceNoWeddingPlanned = "f96887af14cbf334fadf60893af4fe9b";
+        internal const string NyrissaAbsorbedBriar = "b81f05d5005697b4f8505bb2a320ea5b";
+        internal const string ClearedAmiri = "ea6f2a0414a661a45aa76638b7f165f0";
+        internal const string ClearedEkun = "4d96728158357a24da5d88fb45d0f7d2";
+        internal const string ClearedHarrim = "a950a890b1fa1de46abe56128d9e04dd";
+        internal const string ClearedJaethal = "57cfd0e2bd527ef42bbb64f612dd9969";
+        internal const string ClearedJubilost = "417b9bbdfb4620b479f91ffd2dedf064";
+        internal const string ClearedNokNok = "5f92010342505e440b41a84e6eb8862f";
+        internal const string ClearedOctavia = "63af97b1246bd7b4dbb47e52a04211f4";
+        internal const string ClearedRegongar = "082f46d2c46437f42980ec0201ab715f";
+        internal const string ClearedTristian = "e939ad64813825e469f00cc0fb019289";
+        internal const string ClearedTwins = "965daa946d7195a4ab493734303a4082";
+        internal const string ClearedValerie = "dedd73debeec5684da5fe966681eefa2";
+        internal const string RegongarRomanceWeddingPlanned = "af2c48749b7c5d2468c8a4043b066410";
+        internal const string OctaviaRomanceWeddingPlanned = "f9b175f2e58d9874598fc105b8186db7";
+        internal const string OctaviaRegongarRomanceWeddingPlanned = "730f9c2f406517944962aebe57d01694";
+        internal const string TristianRomanceWeddingPlanned = "c08432c83d2935a4d8ba09fe05fdefe5";
+        internal const string ValerieRomanceWeddingPlanned = "94a5081b503eb3c46a93b17ba60730d1";
+        internal const string KalikkeRomanceCounterValue = "47dc6ddcea4bb0b49a99f7657a78ee2a";
+        internal const string KalikkeRomanceLowerCutOff = "b68a9c75657d49748a09ad930f1a5a1d";
+        internal const string KalikkeRomanceUpperCutOff = "3eb2897ae6c281b4b88a3606cf919329";
+        internal const string KanerahRomanceCounterValue = "5a996f65c447d52489ffc0e0c0ab5ba9";
+        internal const string KanerahRomanceLowerCutOff = "351b1ca1dc38952429ad4e606dbbb744";
+        internal const string KanerahRomanceUpperCutOff = "4a9c0e6d8787c984c900d5f2eae23067";
+        internal const string NyrissaRomanceCounterValue = "816b7cc721f372041a3475144a6176d4";
+        internal const string NyrissaRomanceLowerCutOff = "5789eeb962bd6004c9a37658ea88316a";
+        internal const string NyrissaRomanceUpperCutOff = "23ff8e4b67081a64badc1789dea0a854";
+        internal const string OctaviaRomanceCounterValue = "7fc0dfd051b33194fa5da429d166da0f";
+        internal const string OctaviaRomanceLowerCutOff = "8670804bede535346a6304e15a0a659b";
+        internal const string OctaviaRomanceUpperCutOff = "c086954eaf655054fbc1c25be445ed82";
+        internal const string RegongarRomanceCounterValue = "adc729de006a13741b88a4d6b27e0fc7";
+        internal const string RegongarRomanceLowerCutOff = "54e14fda6c8fe5641b4654a56211e95e";
+        internal const string RegongarRomanceUpperCutOff = "6c26e785870e35e42bebccee63e952af";
+        internal const string TristianRomanceCounterValue = "df3e23cf9f4305b4cbed17d5fb95209c";
+        internal const string TristianRomanceLowerCutOff = "83fde162f86bc70459dc20b797c7caee";
+        internal const string TristianRomanceUpperCutOff = "741f9fdc26dbbe44ca200371a83f90b1";
+        internal const string ValerieRomanceCounterValue = "dcf4d129ccca62d4ca15b4ccf50359a9";
+        internal const string ValerieRomanceLowerCutOff = "8151ee63c7fea394ba92309a0703b450";
+        internal const string ValerieRomanceUpperCutOff = "550ab26e777e72a4380dc26cf4af8691";
+        internal const string VarnRomanceCounterValue = "4c35ae51266457148b9ec33dd0bd73d4";
+        internal const string VarnRomanceLowerCutOff = "9a0acf0266cf22d4b8ee50b97ed57401";
+        internal const string VarnRomanceUpperCutOff = "4bb842c4dcffa5c4c8bcb834062cf46d";
+    }
+}

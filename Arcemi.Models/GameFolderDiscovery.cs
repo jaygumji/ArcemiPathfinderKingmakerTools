@@ -101,6 +101,9 @@ namespace Arcemi.Models
             if (File.Exists(path)) path = Path.GetDirectoryName(path);
             if (!Directory.Exists(path)) return null;
 
+            if (game == GameDefinition.Pathfinder_Kingmaker) {
+                return Kingmaker.KingmakerBlueprintProvider.ResolveFolder(path);
+            }
             if (HasBlueprintData(path)) return path;
             if (Path.GetFileName(Path.TrimEndingDirectorySeparator(path)).Equals("Bundles", StringComparison.OrdinalIgnoreCase)
                 && HasBlueprintData(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path)))) {

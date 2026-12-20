@@ -23,12 +23,12 @@
             <div class="my-3">
                 <h5>Blueprint types</h5>
                 <div class="d-flex flex-wrap gap-2">
-                    @foreach (var game in Config.Instance.Games.Where(g => g.ValidateGameFolder())) {
+                    @foreach (var game in Config.Instance.Games.Where(g => GameFolderDiscovery.HasBlueprintData(g.GameFolder))) {
                         <button class="btn btn-outline-primary" @onclick="() => GenerateBlueprintTypes(game)">
                             @game.DefinitionId
                         </button>
                     }
-                    @if (!Config.Instance.Games.Any(g => g.ValidateGameFolder())) {
+                    @if (!Config.Instance.Games.Any(g => GameFolderDiscovery.HasBlueprintData(g.GameFolder))) {
                         <p>Configure a game folder in Settings to generate blueprint types.</p>
                     }
                 </div>

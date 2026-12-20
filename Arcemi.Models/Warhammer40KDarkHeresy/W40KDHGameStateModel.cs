@@ -6,7 +6,8 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
     internal sealed class W40KDHGameStateModel : IGameStateModel
     {
-        public W40KDHGameStateModel(W40KDHPlayerData player, W40KDHPartyData party, IGameResourcesProvider resources, W40KDHFlags flags, W40KDHEtudes etudes)
+        public W40KDHGameStateModel(W40KDHPlayerData player, W40KDHPartyData party, IGameResourcesProvider resources, W40KDHFlags flags, W40KDHEtudes etudes,
+            W40KDHRoster roster = null, W40KDHInvestigationProgress progress = null)
         {
             if (player?.Story != null) {
                 var saved = player.Story.FirstOrDefault(g => g.Name == "Etudes")?.Values;
@@ -20,7 +21,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                         sections.Add(alignment.Create(resources.Blueprints));
                     }
                     if (resources.Blueprints is W40KDHBlueprintProvider provider) {
-                        sections.Add(W40KDHCompanionGuide.Create(player, party, provider, flags, EtudeIndex));
+                        sections.Add(W40KDHCompanionGuide.Create(player, party, provider, flags, EtudeIndex, roster, progress));
                         sections.Add(provider.Decisions.Outcomes(player.Story, provider, EtudeIndex));
                     }
                     foreach (var group in player.Story.Where(g => !g.IsDialogue && (g.Name != "Etudes" || EtudeIndex == null))) {

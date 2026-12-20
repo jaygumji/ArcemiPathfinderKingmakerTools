@@ -71,7 +71,7 @@ namespace Arcemi.Models
         }
 
         protected FeatSpec New(string name, string blueprint, string paraName, string paraValue)
-            => FeatSpec.New(name, blueprint, PathfinderWotr.WotrBlueprintProvider.Feature, paraName, paraValue);
+            => FeatSpec.New(name, blueprint, PathfinderBlueprintProvider.Feature, paraName, paraValue);
         protected FeatSpec WeaponNew(string featName, string blueprint, string name) => New(string.Concat(featName, " - ", name.AsDisplayable()), blueprint, "WeaponCategory", name);
         protected FeatSpec Focus(string name) => WeaponNew("Weapon Focus", "1e1f627d26ad36f43bbd26cc2bf8ac7e", name);
         protected FeatSpec FocusGreater(string name) => WeaponNew("Weapon Focus Greater", "09c9e82965fb4334b984a1e9df3bd088", name);

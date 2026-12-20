@@ -20,6 +20,8 @@ namespace Arcemi.Models
         public string Description { get; init; }
         public IGameFlagEditor FlagEditor { get; init; }
         public Func<string[], string> FlagId { get; init; }
+        public Func<string[], int, IGameDataOptions> OptionsCell { get; init; }
+        public Func<string[], bool> IsRecorded { get; init; }
         public Func<string[], int, IGameDataInteger> IntegerCell { get; init; }
 
         public IEnumerable<string[]> Search(string term)

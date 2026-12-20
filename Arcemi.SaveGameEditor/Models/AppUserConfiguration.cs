@@ -35,7 +35,9 @@ namespace Arcemi.SaveGameEditor.Models
             return Directory.Exists(folder);
         }
 
-        public bool ValidateGameFolder() => GameFolderDiscovery.HasBlueprintData(GameFolder);
+        public bool ValidateGameFolder() => GetDefinition() == GameDefinition.Pathfinder_Kingmaker
+            ? GameFolderDiscovery.ResolveGameFolder(GameFolder, GetDefinition()) != null
+            : GameFolderDiscovery.HasBlueprintData(GameFolder);
 
         public string GetSaveGamesFolder()
         {

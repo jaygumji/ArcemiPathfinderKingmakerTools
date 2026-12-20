@@ -7,26 +7,25 @@ namespace Arcemi.Models.Kingmaker
     internal class KingmakerGameStateModel : IGameStateModel
     {
         private readonly IGameResourcesProvider Res = GameDefinition.Pathfinder_Kingmaker.Resources;
-        public KingmakerGameStateModel(PlayerModel player)
+        public KingmakerGameStateModel(PlayerModel player, Func<string, bool> inParty, Func<string> protagonistGender)
         {
             Ref = player;
             QuestBook = new KingmakerGameStateQuestBookModel(player.QuestBook);
             if (player.EtudesSystem is { } etudes) Etudes = new JsonGameStateEtudes(etudes);
             A = Ref.GetAccessor();
-            var dialog = A.Object<RefModel>("m_Dialog");
-            var da = dialog.GetAccessor();
-            Sections = new[] {
-                GameDataModels.Object("Dialog cues", new IGameData[] {
-                    GameDataModels.Message("Useful to add dialog cues. An example is that you have seen the dialog required to reach the 'true ending'."),
-                    GameDataModels.RowList(da.ListValue<string>("ShownCues"), Res, Res.Blueprints.GetEntries(KingmakerBlueprintProvider.BookPage), "Cues",
-                        searchPredicate: (o, t) => o.Name.ILike(t) || o.Properties.OfType<IGameDataText>().First().Value.IEq(t))
-                }),
-                //GameDataModels.Object("Answer checks", new IGameData[] {
-                //    GameDataModels.RowList(da.List<Model>("AnswerChecks"), m => GameDataModels.Object(Res.Blueprints.GetNameOrBlueprint(m.GetAccessor().Value<string>("Key")), new IGameData[] {
-                //        GameDataModels.Text("Value", m, x => x.GetAccessor().Value<string>("Value"), size: GameDataSize.Medium)
-                //    }), itemName: "Answer")
-                //})
-            };
+            var dialog = A.Object<RefModel>("m_Dialog")?.GetAccessor();
+            if (dialog != null) {
+                var history = new KingmakerDialogue(dialog, Res.Blueprints);
+                var sections = new List<IGameDataObject>();
+                if (player.UnlockableFlags?.Items is { } flags && history.HasStoryHistory) {
+                    var guide = new KingmakerStoryGuide(flags, history, Res.Blueprints, inParty, QuestBook, protagonistGender);
+                    sections.Add(guide.Romances());
+                    sections.Add(guide.Companions());
+                    sections.Add(guide.Create());
+                }
+                sections.Add(history.Create());
+                Sections = sections;
+            }
         }
 
         public PlayerModel Ref { get; }

@@ -6,7 +6,7 @@ namespace Arcemi.Models.PathfinderWotr
 {
     internal class WotrGameStateModel : IGameStateModel
     {
-        public WotrGameStateModel(PlayerModel player, HeaderModel header, Func<IReadOnlyList<ClassModel>> classes)
+        public WotrGameStateModel(PlayerModel player, HeaderModel header, Func<IReadOnlyList<ClassModel>> classes, Func<IEnumerable<ItemModel>> inventory)
         {
             Player = player;
             QuestBook = new WotrGameStateQuestBookModel(player.QuestBook);
@@ -14,7 +14,7 @@ namespace Arcemi.Models.PathfinderWotr
                 Etudes = new JsonGameStateEtudes(etudes);
                 if (etudes.EtudesData is not null && etudes.Facts?.GetAccessor().UnderlyingObject["m_Facts"] is Newtonsoft.Json.Linq.JArray) {
                     Sections = [WotrRomanceGuide.Create(player, Etudes, header), WotrStoryGuide.CreateCompanions(player, Etudes),
-                        WotrStoryGuide.CreateMythicPaths(player, Etudes, classes), WotrStoryGuide.Create(player, Etudes, QuestBook, classes)];
+                        WotrStoryGuide.CreateMythicPaths(player, Etudes, classes), WotrStoryGuide.Create(player, Etudes, QuestBook, classes, inventory)];
                 }
             }
         }

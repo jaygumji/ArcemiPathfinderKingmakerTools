@@ -553,6 +553,7 @@ namespace Arcemi.Tests
         public void StoryGuideSeparatesPotentialEvidenceFromPersuasionAndUsesPathSpecificLevels()
         {
             var (player, _) = Guide("872600ab8da5d5a44af268870445d1d9", "e6669aad304206c4d969f6602e6b412e");
+            player.Chapter = 5;
             var dragon = new ClassModel(new ModelDataAccessor(new JObject {
                 ["CharacterClass"] = "daf1235b6217787499c14e4e32142523", ["Level"] = 2
             }, new References()));
@@ -562,12 +563,117 @@ namespace Arcemi.Tests
             Assert.Equal(3, pages.Count);
             Assert.Equal("Unlocked", PathStatus(Mythic(player), "Azata"));
             var lists = pages[0].Properties.OfType<IGameDataChecklist>().ToArray();
-            Assert.Single(lists[0].Items, i => i.State == GameDataCheckState.Complete);
-            Assert.Equal("Not recorded", lists[1].Items.Single().Status);
+            Assert.Single(lists.Single(l => l.Title.StartsWith("Possible arguments")).Items, i => i.State == GameDataCheckState.Complete);
+            Assert.Equal("Not recorded", lists.Single(l => l.Title == "Final conversation").Items.Single().Status);
             dragon.Level = 3;
             player.GetAccessor().UnderlyingObject["m_Dialog"]["ShownDialogs"] = new JArray("246a775cece781740be00eed028086cf");
-            var arguments = tabs.Pages[0].Properties.OfType<IGameDataChecklist>().First().Items;
+            var arguments = tabs.Pages[0].Properties.OfType<IGameDataChecklist>().Single(l => l.Title.StartsWith("Possible arguments")).Items;
             Assert.Equal(3, arguments.Count(i => i.State == GameDataCheckState.Complete));
+        }
+
+        private static GameDataCheck AscensionCheck(IGameDataTabs tabs, string label) =>
+            tabs.Pages[0].Properties.OfType<IGameDataChecklist>().SelectMany(list => list.Items).Single(c => c.Label == label);
+
+        [Fact]
+        public void AscensionRecognizesTheLexiconTransferToGalfrey()
+        {
+            var (player, _) = Guide("6507504aed4f4ee47955799dee561b19");
+            player.Chapter = 3;
+            var tips = Story(player).Pages[0].Properties.OfType<IGameDataRecommendation>();
+            Assert.Contains(tips, tip => tip.Title == "Lexicon · Galfrey");
+            Assert.DoesNotContain(tips, tip => tip.Title.Contains("Areelu’s laboratory"));
+        }
+
+        [Fact]
+        public void AscensionDoesNotCountPresentedArgumentsTwice()
+        {
+            var player = ArenaPlayer(null, "872600ab8da5d5a44af268870445d1d9");
+            player.Chapter = 6;
+            AddScore(player, "9c2c5700ed967f545926f14410e05885", 4);
+            player.GetAccessor().UnderlyingObject["m_Dialog"]["SelectedAnswers"] = new JArray("bfd50492ceac7bd4e9053c3f8626b0d3");
+            var tabs = Story(player);
+            Assert.Equal("Presented", AscensionCheck(tabs, "Take the crossbow in the prologue").Status);
+            Assert.Equal("4", AscensionCheck(tabs, "Persuasion points").Status);
+            Assert.Contains("0 of 7 arguments ready", tabs.Pages[0].Properties.OfType<IGameDataRecommendation>().First().Detail);
+        }
+
+        [Fact]
+        public void AscensionKeepsFutureChoicesCollapsedAndRefreshesTheCurrentAct()
+        {
+            var (player, _) = Guide();
+            player.Chapter = 2;
+            var tabs = Story(player);
+            var page = tabs.Pages[0];
+            Assert.Contains(page.Properties.OfType<IGameDataRecommendation>(), r => r.Title.Contains("Drezen"));
+            Assert.DoesNotContain(page.Properties.OfType<IGameDataRecommendation>(), r => r.Title.Contains("palace"));
+            Assert.Contains(page.Properties.OfType<IGameDataObject>(), o => o.IsCollapsable && o.Name == "Later acts · Spoilers");
+            player.Chapter = 4;
+            var palace = tabs.Pages[0].Properties.OfType<IGameDataChecklist>().Single(c => c.Items.Count == 6);
+            Assert.All(palace.Items, c => Assert.Equal(GameDataCheckState.Pending, c.State));
+            player.GetAccessor().UnderlyingObject["m_Dialog"]["SelectedAnswers"] = new JArray("439da14dd2f7274428bc741f771319cc");
+            palace = tabs.Pages[0].Properties.OfType<IGameDataChecklist>().Single(c => c.Items.Count == 6);
+            Assert.Single(palace.Items, c => c.Status == "Selected");
+        }
+
+        [Theory]
+        [InlineData(14, false)]
+        [InlineData(15, true)]
+        [InlineData(21, true)]
+        [InlineData(22, false)]
+        public void AscensionDateUsesThePlayerStartDateAndInclusiveBounds(int day, bool inRange)
+        {
+            var (player, _) = Guide();
+            player.Chapter = 6;
+            player.GetAccessor().UnderlyingObject["StartDate"] = "2024-04-01T00:00:00";
+            player.GameTime = System.TimeSpan.FromDays(day - 1);
+            Assert.Equal(inRange, AscensionCheck(Story(player), "15–21 Gozran (April)").State == GameDataCheckState.Complete);
+        }
+
+        [Theory]
+        [InlineData(0, "You alone")]
+        [InlineData(1, "You and Areelu")]
+        [InlineData(3, "You and Areelu")]
+        [InlineData(4, "You and companions")]
+        [InlineData(5, "Everyone")]
+        public void AscensionInventoryCountsStacksAndAtMostOneKnife(int crystals, string outcome)
+        {
+            var (player, _) = Guide();
+            player.Chapter = 5;
+            static ItemModel Item(string id, int count) => new(new ModelDataAccessor(new JObject {
+                ["m_Blueprint"] = id, ["m_Count"] = count
+            }, new References()));
+            var items = new[] {
+                Item("b4d15b762b88e714bb61e6e182a050e2", crystals),
+                Item("d9385822b9871ac468e00aa01b68d45a", 3)
+            };
+            var story = WotrStoryGuide.Create(player, null, new QuestBook(), () => [], () => items);
+            var tabs = (IGameDataTabs)story.Properties.Single();
+            Assert.Equal(outcome, AscensionCheck(tabs, "Ascension choices").Status);
+            items[0].Count = 6;
+            Assert.Equal("7", AscensionCheck(tabs, "Crystal total").Status);
+        }
+
+        [Theory]
+        [InlineData("047d71e3e928d454bbd168497ee7c17f")]
+        [InlineData("7219f5c11d9172545ba3f2db23d7b236")]
+        public void AscensionAcceptsEitherDeskariDefeatAndChecksTheCalendarDefault(string id)
+        {
+            var (player, _) = Guide(id);
+            player.Chapter = 6;
+            player.GameTime = System.TimeSpan.FromDays(245);
+            var tabs = Story(player);
+            Assert.Equal(GameDataCheckState.Complete, AscensionCheck(tabs, "Deskari defeated").State);
+            Assert.Contains("17 April", AscensionCheck(tabs, "15–21 Gozran (April)").Detail);
+        }
+
+        [Fact]
+        public void AscensionStopsSuggestingPastChoicesAndUsesTheRecordedOutcome()
+        {
+            var (player, _) = Guide("07ad18ffb08145b69522f8eee0230857");
+            player.Chapter = 6;
+            var tip = Assert.Single(Story(player).Pages[0].Properties.OfType<IGameDataRecommendation>());
+            Assert.Equal("Ascension recorded", tip.Title);
+            Assert.Contains("Areelu and your companions", tip.Detail);
         }
 
         [Fact]

@@ -199,6 +199,7 @@ namespace Arcemi.Models
     }
     public interface IGameItemEntry
     {
+        string Tooltip => Name;
         string Name { get; }
         string Blueprint { get; }
         string UniqueId { get; }

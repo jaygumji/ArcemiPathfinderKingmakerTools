@@ -16,16 +16,20 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                     _pages = null;
                 }
                 Refresh();
+                if (player.Roster != null) {
+                    player.Roster.Changed += () => _pages = null;
+                }
                 var evidencePage = new W40KDHEvidencePage(player, resources.Blueprints, Refresh);
                 var progress = new W40KDHCaseProgressPage(player.Progress, resources.Blueprints,
                     (resources.Blueprints as W40KDHBlueprintProvider)?.Cases, Refresh).Create();
                 _createPages = () => {
                     if (resources.Blueprints is W40KDHBlueprintProvider { Cases: { } catalogue } provider && catalogue.Cases.Any()) {
-                        var roster = party.Units.Where(u => u.IsCompanion).Select(u => u.UnitBlueprint).ToHashSet();
+                        var roster = party.Units.Where(u => (player.Roster?.State(u) ?? u.CompanionState) is "InParty" or "InPartyDetached" or "Remote")
+                            .Select(u => u.UnitBlueprint).ToHashSet();
                         var met = W40KDHCompanionGuide.MetCompanions(player.Data);
                         var discoveries = new W40KDHDiscoveryPage(player, party, provider, catalogue, Refresh);
                         return [evidencePage.Create(discoveries), discoveries.Studies(), progress,
-                            new W40KDHCaseGuide(investigations, provider, catalogue, roster, met).Create()];
+                            new W40KDHCaseGuide(investigations, provider, catalogue, roster, met, player.Data.Quests).Create()];
                     }
                     return [evidencePage.Create(), GameDataModels.Object("Case guide", [
                         GameDataModels.Message("Set the Dark Heresy game folder to load the case catalogue and evidence links.")

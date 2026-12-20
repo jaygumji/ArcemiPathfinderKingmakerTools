@@ -15,7 +15,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 {
     internal static class W40KRTAssetLocalization
     {
-        private const int CacheVersion = 7;
+        private const int CacheVersion = 8;
         private const string CacheFileName = "cache.asset-localization.json";
         private static readonly string[] NameSuffixes = { "displaynamestring", "displayname", "name" };
 

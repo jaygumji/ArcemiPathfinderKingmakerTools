@@ -25,7 +25,18 @@ namespace Arcemi.Models.PathfinderWotr
             SharedInventory = new WotrGameInventoryModel(MainCharacter.Ref.Descriptor.Inventory, "Party");
             PathfinderInventoryPatch.RemoveNaturalUnequippedWeapons(SharedInventory);
             Management = new WotrGameManagementModel(file.Player, MainCharacter.Ref.Descriptor.Inventory);
-            State = new WotrGameStateModel(file.Player, file.Header, () => MainCharacter.Ref.Descriptor.Progression.Classes);
+            State = new WotrGameStateModel(file.Player, file.Header, () => MainCharacter.Ref.Descriptor.Progression.Classes,
+                () => MainCharacter.Ref.Descriptor.Inventory.Items.Where(IsAvailableForDialogue));
+        }
+
+        // ItemsEnough excludes equipment held by remote companions.
+        private bool IsAvailableForDialogue(ItemModel item)
+        {
+            if (item.HoldingSlot == null) {
+                return true;
+            }
+            string owner = item.WielderRef ?? item.HoldingSlot.Owner?.Unit?.UniqueId;
+            return owner == null || !Characters.Any(c => c.UniqueId == owner && c.Companion.State == CompanionPartState.Remote);
         }
 
         public string MainCharacterId { get => File.Player.GetAccessor().Value<string>("m_MainCharacter"); set => File.Player.GetAccessor().Value(value, "m_MainCharacter"); }

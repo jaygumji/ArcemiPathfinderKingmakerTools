@@ -7,7 +7,7 @@ namespace Arcemi.Models.Kingmaker
     internal class KingmakerGameManagementModel : IGameManagementModel
     {
         private readonly IGameResourcesProvider Res = GameDefinition.Pathfinder_Kingmaker.Resources;
-        public KingmakerGameManagementModel(PlayerModel player, IReadOnlyList<IGameUnitModel> units)
+        public KingmakerGameManagementModel(PlayerModel player, IReadOnlyList<IGameUnitModel> units, IGameStateQuestBook quests)
         {
             Ref = player;
             if (player.Kingdom is null) return;
@@ -31,8 +31,10 @@ namespace Arcemi.Models.Kingmaker
             Members = new GameModelCollection<IGameManagementMemberModelEntry, PlayerKingdomLeaderModel>(player.Kingdom.GetAccessor().List<PlayerKingdomLeaderModel>("Leaders"),
                 a => new KingmakerGameManagementMemberModelEntry(a, units));
 
-            Tasks = new GameModelCollection<IGameManagementTaskModelEntry, RefModel>(player.Kingdom.GetAccessor().List<RefModel>("ActiveTasks"),
-                a => new KingmakerGameManagementTaskModelEntry(a), r => r.GetAccessor().Object<RefModel>("AssignedLeader") is object);
+            Tasks = (player.Kingdom.ActiveTasks ?? []).Where(t => t?.AssignedLeader != null)
+                .Select(t => new KingmakerGameManagementTaskModelEntry(t)).ToArray();
+            var development = new KingmakerDevelopment(player, Res.Blueprints, quests);
+            AdditionalPages = [new KingmakerProjects(player, Res.Blueprints).Create(), development.Artisans(), development.Development()];
 
             Places = GameDataModels.Object("Settlements", new IGameData[] {
                 GameDataModels.List("Settlement", player.Kingdom.GetAccessor().List<RefModel>("Regions"), r => {
@@ -50,12 +52,13 @@ namespace Arcemi.Models.Kingmaker
         }
 
         public string DisplayName => "Kingdom";
-        public ModelTypeName MemberTypeName { get; } = new ModelTypeName("Leaders", "Leader");
+        public ModelTypeName MemberTypeName { get; } = new ModelTypeName("Advisors", "Advisor");
 
         public IGameModelCollection<IGameManagementMemberModelEntry> Members { get; }
         public IReadOnlyList<IGameManagementArmyModelEntry> Armies { get; } = Array.Empty<IGameManagementArmyModelEntry>();
         public IReadOnlyList<IGameManagementTaskModelEntry> Tasks { get; } = Array.Empty<IGameManagementTaskModelEntry>();
 
+        public IReadOnlyList<IGameDataObject> AdditionalPages { get; } = [];
         public IGameDataObject Overview { get; }
         public IGameDataObject Resources { get; }
         public IGameDataObject Places { get; }

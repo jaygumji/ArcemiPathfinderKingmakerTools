@@ -114,6 +114,88 @@ namespace Arcemi.Tests.W40KRT
         }
 
         [Fact]
+        public void CompanionChoicesFollowTheChapterAndKeepPastScenesCollapsed()
+        {
+            var state = State();
+            state.Player.Chapter = 1;
+            var fire = state.Player.UnlockableFlags.Items.Add();
+            fire.Key = "2e55e436b415488babaf019256e29691";
+            var tabs = state.Sections.Single(s => s.Name == "Companions").Properties.OfType<IGameDataTabs>().Single();
+            var page = tabs.Pages.Single(p => p.Name == "Argenta");
+            Assert.Contains(page.Properties.OfType<IGameDataChecklist>(), c => c.Title == "Orphans");
+            Assert.Contains(page.Properties.OfType<IGameDataObject>(), c => c.IsCollapsable && c.Name == "Later chapters · Spoilers");
+            state.Player.Chapter = 3;
+            page = tabs.Pages.Single(p => p.Name == "Argenta");
+            Assert.DoesNotContain(page.Properties.OfType<IGameDataChecklist>(), c => c.Title == "Orphans");
+            Assert.Contains(page.Properties.OfType<IGameDataChecklist>(), c => c.Title.Contains("Confession") && c.Items.Count == 2);
+        }
+
+        [Fact]
+        public void StartedQuestWarnsOnBothPagesUntilCompleted()
+        {
+            var state = State(Cassia);
+            state.Player.Chapter = 2;
+            state.Player.QuestBook.Facts.Items.Add((_, obj) => {
+                obj["$type"] = QuestFactItemModel.TypeRefCode;
+                obj["Blueprint"] = "9a429ba139d14ae8a3cac6c30d4e0370";
+                obj["m_State"] = "Started";
+                obj["PersistentObjectives"] = new JArray();
+            });
+            IEnumerable<IGameDataRecommendation> Tips(string section) => Pages(state, section)
+                .Single(p => p.Name == "Cassia").Properties.OfType<IGameDataRecommendation>();
+            Assert.Contains(Tips("Companions"), r => r.Title == "Before Chapter 3");
+            Assert.Contains(Tips("Romances"), r => r.Detail.Contains("ends an active romance"));
+            state.Player.QuestBook.Facts.Items.OfType<QuestFactItemModel>().Single().State = "Completed";
+            Assert.DoesNotContain(Tips("Companions"), r => r.Title == "Before Chapter 3");
+            Assert.DoesNotContain(Tips("Romances"), r => r.Title == "Before Chapter 3");
+        }
+
+        [Theory]
+        [InlineData(2, false)]
+        [InlineData(3, true)]
+        [InlineData(99, true)]
+        [InlineData(100, false)]
+        public void JaeChecksSincerityWithoutPredictingAnEnding(int score, bool meets)
+        {
+            var state = State("112436eb0cce413dba57462aa2c2ad22");
+            state.Player.Chapter = 4;
+            var flag = state.Player.UnlockableFlags.Items.Add();
+            flag.Key = "a81bab7f4cb047a6a289ace6a4b4ca6d";
+            flag.Value = score;
+            var pages = Pages(state);
+            Assert.Equal("Active", Row(pages[0], "Jae").Status);
+            var tip = pages.Single(p => p.Name == "Jae").Properties.OfType<IGameDataRecommendation>().Single();
+            Assert.Equal(meets, tip.Detail.Contains("meets"));
+        }
+
+        [Fact]
+        public void CassiaSpecialRouteRequiresPlayingFactsAndStopsAfterAnEnding()
+        {
+            var state = State(Cassia, "3320f9579a164761bb7ee6fb2a2b9d76");
+            state.Player.Chapter = 4;
+            var page = Pages(state).Single(p => p.Name == "Cassia");
+            Assert.Equal(GameDataCheckState.Complete, Row(page, "Courtly love route").State);
+            Assert.Equal(GameDataCheckState.Pending, Row(page, "Freedom").State);
+            state = State(Cassia, "6b5e84d0215a4adc8749c4168d98702a");
+            state.Player.Chapter = 4;
+            Assert.Equal("Special route", Row(Pages(state)[0], "Cassia").Status);
+            Assert.Empty(Pages(state).Single(p => p.Name == "Cassia").Properties.OfType<IGameDataRecommendation>());
+        }
+
+        [Fact]
+        public void YrlietNeedsCompletedBeautyEncounterBeforeChapterThree()
+        {
+            const string beauty = "7b69666ddfa647e4b759d6c0d968d1ee";
+            var state = State(Yrliet, beauty);
+            state.Player.Chapter = 2;
+            IEnumerable<IGameDataRecommendation> Tips() => Pages(state).Single(p => p.Name == "Yrliet")
+                .Properties.OfType<IGameDataRecommendation>();
+            Assert.Contains(Tips(), r => r.Title == "Before Chapter 3");
+            state.Etudes.EntriesById[beauty].Single().Value = "Completed";
+            Assert.DoesNotContain(Tips(), r => r.Title == "Before Chapter 3");
+        }
+
+        [Fact]
         public void PersonalQuestShowsHistoryWithoutAssumingRecruitment()
         {
             var state = State();

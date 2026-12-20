@@ -24,8 +24,10 @@ namespace Arcemi.Models.Kingmaker
             SharedStash = new KingmakerGameInventoryModel(file.Player.SharedStash, file.Player.GameTime, "Shared Stash");
             SharedInventory = new KingmakerGameInventoryModel(MainCharacter.Ref.Descriptor.Inventory, file.Player.GameTime, "Party");
             PathfinderInventoryPatch.RemoveNaturalUnequippedWeapons(SharedInventory);
-            Management = new KingmakerGameManagementModel(file.Player, Characters);
-            State = new KingmakerGameStateModel(file.Player);
+            State = new KingmakerGameStateModel(file.Player,
+                id => MainCharacter.Ref.Descriptor.Inventory.Items.Any(item => item.Blueprint == id),
+                () => MainCharacter.Ref.Descriptor.GetAccessor().Value<string>("CustomGender"));
+            Management = new KingmakerGameManagementModel(file.Player, Characters, State.QuestBook);
         }
 
         public string MainCharacterId {

@@ -6,7 +6,8 @@ using static Arcemi.Models.GameDataModels;
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
     internal sealed class W40KDHCaseGuide(W40KDHInvestigations saved, W40KDHBlueprintProvider provider, W40KDHCaseCatalogue catalogue,
-        IReadOnlySet<string> roster = null, IReadOnlySet<string> met = null)
+        IReadOnlySet<string> roster = null, IReadOnlySet<string> met = null,
+        IReadOnlyList<W40KDHQuest> quests = null)
     {
         private const string ParentMissing = "Note found · parent clue unavailable";
 
@@ -179,6 +180,52 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 }
             }
             return new GameDataTable(["Conclusion", "Link", "First source", "Status", "Second source", "Status"], rows) { CompactColumns = [1] };
+        }
+
+        private void AddNextSteps(List<IGameData> sections, string id, W40KDHInvestigationEntry current)
+        {
+            if (current?.Status == "Closed") {
+                if (saved.CaseStatus(current) == "Closed · Failed") {
+                    sections.Add(Recommendation("Closed without an answer",
+                        "Story checks treat this as a failed case. Open Case progress to review the question and possible answers or reopen the case.",
+                        GameDataMessageType.Warning));
+                }
+                return;
+            }
+            if (current?.Status != "Opened") {
+                return;
+            }
+
+            // The quest blueprints reference these cases. Their localized titles can differ.
+            string questId = id switch {
+                "bab41c6d675f45988cf9ea2526c0e0fd" => "b1de65cde032453fbfc3448690d6567d", // Missing Persons
+                "2bde48fbd15540abaa6ff2b29d9b0ff0" => "04b059c880b948a7a2aabc86d634d4c0", // On the Trail
+                _ => null
+            };
+            if (questId != null && W40KDHGuideProgress.QuestStep(quests?.FirstOrDefault(q => q.Blueprint == questId), provider) is { } step) {
+                sections.Add(step);
+            }
+
+            // GetAvailableConclusions checks one complete pair. Keep the resulting deduction out of the guide.
+            bool Present(string key) => EvidenceStatus(key) is "Found" or "Made";
+            var pairs = catalogue.Links(id, "BlueprintConclusion").Where(c => EvidenceStatus(c) == "Not made")
+                .SelectMany(c => catalogue.Pairs(c)).Where(p => Present(p.First) && Present(p.Second))
+                .Distinct().Select(p => new GameDataCheck(EvidenceLabel(p.First) + " + " + EvidenceLabel(p.Second),
+                    "Pair found", GameDataCheckState.Pending)).ToArray();
+            if (pairs.Length > 0) {
+                sections.Add(Recommendation("Compare evidence", "Both sources are visible. Check Case progress for the resulting conclusions and any conflicting deductions."));
+                sections.Add(Checklist("Evidence pairs to compare", pairs));
+            }
+
+            var studies = W40KDHGuideProgress.PendingStudies(saved, catalogue, id)
+                .Where(s => s.Companion == null || roster?.Contains(s.Companion) == true)
+                .GroupBy(s => s.Companion)
+                .Select(group => new GameDataCheck(group.Key == null ? "Independent analysis" : W40KDHCompanionGuide.NameFor(group.Key) ?? Name(group.Key),
+                    "Review", GameDataCheckState.Pending, string.Join(" · ", group.Select(s => Name(s.Clue)).Distinct()))).ToArray();
+            if (studies.Length > 0) {
+                sections.Add(Recommendation("Review pending analyses", "These clues have a recorded analysis trigger. Open Studies to check current requirements and squad membership."));
+                sections.Add(Checklist("Clues to study", studies));
+            }
         }
 
         private GameDataBrowserEntry Entry(string id, W40KDHInvestigationEntry current, string[] clues,
@@ -357,8 +404,18 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                     ])));
                 }
             }
+            IGameData Details(string _)
+            {
+                if (reveal) {
+                    return Object(sections);
+                }
+                var steps = new List<IGameData>();
+                AddNextSteps(steps, id, current);
+                steps.AddRange(sections);
+                return Object(steps);
+            }
             return new GameDataBrowserEntry(Name(id), null, saved.CaseStatus(current) ?? "Not recorded",
-                string.Join("\n", search), _ => Object(sections));
+                string.Join("\n", search), Details);
         }
     }
 }

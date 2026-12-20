@@ -144,6 +144,18 @@ namespace Arcemi.Models
             await OnBeforeSetupAsync(args);
 
             args.ReportProgress?.Invoke(BlueprintLoadStage.ReadingCatalog);
+            var entries = ReadCatalog(args);
+            await OnBeforeSetEntriesAsync(args, entries);
+            SetEntries(entries);
+
+            await OnAfterSetupAsync(args);
+            var catalog = _entries;
+            _relationships = new Lazy<Task<EtudeRelationships>>(() =>
+                Task.Run(() => EtudeRelationships.Load(args.GameFolder, args.Game, catalog)));
+        }
+
+        protected virtual IReadOnlyList<BlueprintMetadataEntry> ReadCatalog(BlueprintProviderSetupArgs args)
+        {
             var cheatdataPath = args.GameFolder.HasValue()
                 ? Path.Combine(args.GameFolder, "Bundles", "cheatdata.json")
                 : null;
@@ -156,7 +168,7 @@ namespace Arcemi.Models
             }
             if (!File.Exists(cheatdataPath)) {
                 Logger.Current.Information($"{GetType().Name} could not load blueprints");
-                return;
+                return Array.Empty<BlueprintMetadataEntry>();
             }
             var serializer = new JsonSerializer();
             using (var stream = new FileStream(cheatdataPath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -164,13 +176,7 @@ namespace Arcemi.Models
             using (var jsonReader = new JsonTextReader(reader)) {
                 cheatdata = serializer.Deserialize<BlueprintMetadataContainer>(jsonReader);
             }
-            await OnBeforeSetEntriesAsync(args, cheatdata.Entries);
-            SetEntries(cheatdata.Entries);
-
-            await OnAfterSetupAsync(args);
-            var catalog = _entries;
-            _relationships = new Lazy<Task<EtudeRelationships>>(() =>
-                Task.Run(() => EtudeRelationships.Load(args.GameFolder, args.Game, catalog)));
+            return cheatdata.Entries;
         }
 
         protected virtual BlueprintName ResolveName(BlueprintMetadataEntry entry)

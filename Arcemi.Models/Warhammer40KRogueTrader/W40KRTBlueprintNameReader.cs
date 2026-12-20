@@ -90,8 +90,9 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             if (_layouts.TryGetValue(type, out var layout)) return layout;
 
             var fields = GetSerializedFields(type);
+            bool quest = type.FullName is "Kingmaker.Blueprints.Quests.BlueprintQuest" or "Kingmaker.Blueprints.Quests.BlueprintQuestObjective";
             var displayNameIndex = Array.FindIndex(fields, field =>
-                field.FieldType.FullName == LocalizedString && field.Name is "m_DisplayName" or "DisplayName");
+                field.FieldType.FullName == LocalizedString && (quest ? field.Name == "Title" : field.Name is "m_DisplayName" or "DisplayName"));
             var shiftIndex = Array.FindIndex(fields, field =>
                 field.FieldType.FullName == "Kingmaker.UnitLogic.Alignments.SoulMarkShift" && field.Name == "SoulMarkShift");
             layout = new Layout(fields.Select(field => GetFormat(field.FieldType)).ToArray(), displayNameIndex, shiftIndex);

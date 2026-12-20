@@ -129,6 +129,8 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             return options;
         }
 
+        internal event Action Changed;
+
         private void Change(W40KDHParsedUnitStats unit, string value)
         {
             if (value == State(unit) || !OptionsFor(unit).Any(option => option.Id == value)) {
@@ -153,6 +155,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
                 }
             }
             UpdateHeader();
+            Changed?.Invoke();
         }
 
         private void UpdateHeader()

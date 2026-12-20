@@ -29,7 +29,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             Snapshot = player == null ? null : W40KDHSaveSnapshot.Create(player.Data, party.Data, Definition.Resources);
             SharedInventory = party.Inventory;
             Management = new W40KDHManagementModel(player, party.Data, Definition.Resources);
-            State = new W40KDHGameStateModel(player?.Data, party.Data, Definition.Resources, player?.Flags, player?.Etudes);
+            State = new W40KDHGameStateModel(player?.Data, party.Data, Definition.Resources, player?.Flags, player?.Etudes, player?.Roster, player?.Progress);
             SharedStash = player?.Inventory ?? new W40KDHInventoryModel("Shared stash", null, Definition.Resources, writable: false);
             var units = party.Data.Units;
             OperationEvents = new GameOperationEvents(this);

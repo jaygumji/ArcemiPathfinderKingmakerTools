@@ -28,7 +28,7 @@ namespace Arcemi.SaveGameEditor.Models
         public bool IsValidAppDataFolder => game.ValidateAppDataFolder();
         public bool IsValidGameFolder => game.ValidateGameFolder();
         public bool HasMissingFolders => string.IsNullOrWhiteSpace(AppDataFolder)
-            || (Definition.IsReadingGameFolder && string.IsNullOrWhiteSpace(GameFolder));
+            || (Definition != GameDefinition.Pathfinder_Kingmaker && Definition.IsReadingGameFolder && string.IsNullOrWhiteSpace(GameFolder));
 
         public void DetectMissingFolders()
         {
@@ -50,9 +50,23 @@ namespace Arcemi.SaveGameEditor.Models
         private readonly object _initializationLock = new();
         private Task _initialization;
         private readonly object _catalogLock = new();
-        private CatalogRequest _rogueTraderRequest;
-        private Task<Exception> _rogueTraderCatalog;
-        private BlueprintLoadStage _rogueTraderStage;
+        private sealed class CatalogLoad
+        {
+            public CatalogRequest Request;
+            public Task<Exception> Task;
+            public BlueprintLoadStage Stage;
+        }
+
+        private readonly CatalogLoad _rogueTrader = new();
+        private readonly CatalogLoad _kingmaker = new();
+
+        private CatalogLoad BackgroundCatalog(GameDefinition game)
+        {
+            if (game == GameDefinition.Pathfinder_Kingmaker) {
+                return _kingmaker;
+            }
+            return game == GameDefinition.Warhammer40K_RogueTrader ? _rogueTrader : null;
+        }
 
         public event Action CatalogStatusChanged;
 
@@ -118,38 +132,45 @@ namespace Arcemi.SaveGameEditor.Models
         {
             var workingDirectory = Path.GetDirectoryName(ConfigPath);
             Instance.EnsureDefaults();
-            var rogueTrader = Instance.GetGame(GameDefinition.Warhammer40K_RogueTrader);
-            QueueRogueTraderCatalog(rogueTrader, workingDirectory);
-
             foreach (var game in Instance.Games) {
-                if (game.GetDefinition() == GameDefinition.Warhammer40K_RogueTrader) continue;
+                var catalog = BackgroundCatalog(game.GetDefinition());
+                if (catalog != null) {
+                    QueueCatalog(catalog, game, workingDirectory);
+                    continue;
+                }
                 await LoadGameResourcesAsync(CreateRequest(game, workingDirectory));
             }
         }
 
         public GameCatalogStatus GetCatalogStatus(GameDefinition game)
         {
-            if (game != GameDefinition.Warhammer40K_RogueTrader) return GameCatalogStatus.Ready;
+            var catalog = BackgroundCatalog(game);
+            if (catalog == null) {
+                return GameCatalogStatus.Ready;
+            }
 
             lock (_catalogLock) {
-                if (_rogueTraderCatalog?.IsCompletedSuccessfully != true) return GameCatalogStatus.Loading;
-                return _rogueTraderCatalog.Result is null ? GameCatalogStatus.Ready : GameCatalogStatus.Failed;
+                if (catalog.Task?.IsCompletedSuccessfully != true) return GameCatalogStatus.Loading;
+                return catalog.Task.Result is null ? GameCatalogStatus.Ready : GameCatalogStatus.Failed;
             }
         }
 
         public async Task WaitForCatalogAsync(GameDefinition game)
         {
-            if (game != GameDefinition.Warhammer40K_RogueTrader) return;
+            var catalog = BackgroundCatalog(game);
+            if (catalog == null) {
+                return;
+            }
 
             while (true) {
                 Task<Exception> load;
-                lock (_catalogLock) load = _rogueTraderCatalog;
+                lock (_catalogLock) load = catalog.Task;
                 if (load is null) return;
 
                 var error = await load;
                 lock (_catalogLock) {
-                    if (load != _rogueTraderCatalog) continue;
-                    if (error is not null) throw new InvalidOperationException("The Rogue Trader catalog could not be loaded.", error);
+                    if (load != catalog.Task) continue;
+                    if (error is not null) throw new InvalidOperationException($"The {game.Name} catalog could not be loaded.", error);
                     return;
                 }
             }
@@ -161,40 +182,40 @@ namespace Arcemi.SaveGameEditor.Models
         public Exception RogueTraderCatalogError
         {
             get {
-                lock (_catalogLock) return _rogueTraderCatalog?.IsCompletedSuccessfully == true ? _rogueTraderCatalog.Result : null;
+                lock (_catalogLock) return _rogueTrader.Task?.IsCompletedSuccessfully == true ? _rogueTrader.Task.Result : null;
             }
         }
 
         public BlueprintLoadStage RogueTraderCatalogStage
         {
             get {
-                lock (_catalogLock) return _rogueTraderStage;
+                lock (_catalogLock) return _rogueTrader.Stage;
             }
         }
 
         public void RebuildRogueTraderCatalog() =>
-            QueueRogueTraderCatalog(Instance.GetGame(GameDefinition.Warhammer40K_RogueTrader),
+            QueueCatalog(_rogueTrader, Instance.GetGame(GameDefinition.Warhammer40K_RogueTrader),
                 Path.GetDirectoryName(ConfigPath), rebuild: true);
 
-        private void QueueRogueTraderCatalog(EditorGameConfiguration game, string workingDirectory, bool rebuild = false)
+        private void QueueCatalog(CatalogLoad catalog, EditorGameConfiguration game, string workingDirectory, bool rebuild = false)
         {
             var request = CreateRequest(game, workingDirectory);
             Task<Exception> load;
             lock (_catalogLock) {
-                var previous = _rogueTraderCatalog;
-                if (request == _rogueTraderRequest && previous is not null
+                var previous = catalog.Task;
+                if (request == catalog.Request && previous is not null
                     && (!previous.IsCompleted || (!rebuild && previous.IsCompletedSuccessfully && previous.Result is null))) return;
 
-                _rogueTraderRequest = request;
-                _rogueTraderStage = BlueprintLoadStage.ReadingCatalog;
-                load = _rogueTraderCatalog = Task.Run(async () => {
+                catalog.Request = request;
+                catalog.Stage = BlueprintLoadStage.ReadingCatalog;
+                load = catalog.Task = Task.Run(async () => {
                     if (previous is not null) await previous;
                     try {
-                        await LoadGameResourcesAsync(request, rebuild, stage => UpdateCatalogStage(request, stage));
+                        await LoadGameResourcesAsync(request, rebuild, stage => UpdateCatalogStage(catalog, request, stage));
                         return (Exception)null;
                     }
                     catch (Exception ex) {
-                        Logger.Current.Error("Could not load the Rogue Trader catalog.", ex);
+                        Logger.Current.Error($"Could not load the {request.Definition.Name} catalog.", ex);
                         return ex;
                     }
                 });
@@ -204,11 +225,11 @@ namespace Arcemi.SaveGameEditor.Models
             _ = NotifyCatalogCompletedAsync(load);
         }
 
-        private void UpdateCatalogStage(CatalogRequest request, BlueprintLoadStage stage)
+        private void UpdateCatalogStage(CatalogLoad catalog, CatalogRequest request, BlueprintLoadStage stage)
         {
             lock (_catalogLock) {
-                if (!ReferenceEquals(request, _rogueTraderRequest) || _rogueTraderStage == stage) return;
-                _rogueTraderStage = stage;
+                if (!ReferenceEquals(request, catalog.Request) || catalog.Stage == stage) return;
+                catalog.Stage = stage;
             }
             CatalogStatusChanged?.Invoke();
         }

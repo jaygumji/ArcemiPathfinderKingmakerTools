@@ -73,6 +73,12 @@ namespace Arcemi.Tests
             var active = Assert.Single(ready.Properties.OfType<GameDataBrowser>().Single().Entries());
             var complete = Assert.IsAssignableFrom<IGameDataObject>(active.Details(""));
             Assert.DoesNotContain(complete.Properties.OfType<GameDataDisclosure>(), d => d.Label.Contains("one source"));
+            var pair = Assert.Single(complete.Properties.OfType<IGameDataChecklist>().Single(c => c.Title == "Evidence pairs to compare").Items);
+            Assert.Contains("Camp", pair.Label);
+            Assert.Contains("Letter", pair.Label);
+            Assert.DoesNotContain("Solution", pair.Label);
+            Assert.DoesNotContain("Diary", pair.Label);
+            Assert.False(active.Matches("Solution"));
             var reveal = Assert.Single(guide.Properties.OfType<GameDataDisclosure>());
             var full = Assert.Single(Assert.IsType<GameDataBrowser>(reveal.Content).Entries());
             var pages = Assert.IsAssignableFrom<IGameDataObject>(full.Details("")).Properties.OfType<IGameDataTabs>().Single().Pages;
@@ -108,6 +114,50 @@ namespace Arcemi.Tests
             Assert.Null(W40KDHAlignment.ReadThresholds(data[..^1], out var incomplete));
             Assert.Empty(incomplete);
             Assert.Equal("Deal [variable] damage.", W40KDHMarkReward.Describe("Deal {uip|Damage|123} {g|f:id}<u>damage</u>{/g}."));
+        }
+
+        [Fact]
+        public void CompanionReviewUsesShownAnswerListAndStopsAfterTheChoice()
+        {
+            const string answer = "98af81f3cdac406aaaef041b9f1a609d";
+            const string list = "e6ccb25326154883a278ff7ad3b2c5e7";
+            var provider = new W40KDHBlueprintProvider();
+            provider.SetEntries([new BlueprintMetadataEntry { Guid = answer, Name = "HaymarChoice",
+                TypeFullName = "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer" }]);
+            var shown = new Dictionary<string, string>();
+            var selected = new Dictionary<string, string>();
+            var player = new W40KDHPlayerData(null, 0, null, null, null, null, null, null, null, [], null, null, [
+                new("Dialogs", new Dictionary<string, string> { ["749b0d377edf489d9f554fc585a7f5cb"] = "Shown" }, true),
+                new("Answer lists", shown, true), new("Selected answers", selected, true)
+            ]);
+            var party = new W40KDHPartyData([new W40KDHParsedUnitStats {
+                UnitBlueprint = "5820bb4a67764af2b99ed6a01e6cb86b", CompanionState = "InParty"
+            }], null, null, null, 0);
+            var tabs = W40KDHCompanionGuide.Create(player, party, provider).Properties.OfType<IGameDataTabs>().Single();
+            IEnumerable<IGameDataChecklist> Checks() => tabs.Pages.Single(p => p.Name == "Haymar Devos")
+                .Properties.OfType<IGameDataChecklist>();
+            Assert.DoesNotContain(Checks(), c => c.Title == "Choices and effects");
+            shown[list] = "Shown";
+            Assert.Contains(Checks(), c => c.Title == "Choices and effects");
+            selected[answer] = "Selected";
+            Assert.DoesNotContain(Checks(), c => c.Title == "Choices and effects");
+            Assert.Equal("Selected", Checks().Single(c => c.Title.StartsWith("Selected replies")).Items.Single().Status);
+            Assert.DoesNotContain(Checks().Single(c => c.Title == "Recorded milestones").Items, c => c.Label.Contains("Chorda"));
+        }
+
+        [Theory]
+        [InlineData("Started", true, true)]
+        [InlineData("Started", false, false)]
+        [InlineData("Completed", true, false)]
+        [InlineData("Failed", true, false)]
+        public void QuestAdviceRequiresVisibleStepInActiveQuest(string state, bool visible, bool expected)
+        {
+            var player = new W40KDHPlayerData(null, 0, null, null, null, null, null, null, null, [
+                new("quest", state, [new("a480816cfc0b409a8591d208cd4743bd", "Started", visible)])
+            ], null, null, []);
+            var guide = W40KDHCompanionGuide.Create(player, new W40KDHPartyData([], null, null, null, 0), new W40KDHBlueprintProvider());
+            var page = guide.Properties.OfType<IGameDataTabs>().Single().Pages.Single(p => p.Name == "Haymar Devos");
+            Assert.Equal(expected, page.Properties.OfType<IGameDataRecommendation>().Any(r => r.Detail == "Find the fighter"));
         }
 
         [Fact]

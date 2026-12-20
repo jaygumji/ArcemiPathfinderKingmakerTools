@@ -18,7 +18,7 @@
         public static GameDefinition Pathfinder_Kingmaker { get; } = new GameDefinition("PATHKING", "Pathfinder Kingmaker",
             "Pathfinder Kingmaker",
             "Pathfinder Kingmaker",
-            new Kingmaker.KingmakerBlueprintProvider(), isReadingGameFolder: false, steamAppId: "640820");
+            new Kingmaker.KingmakerBlueprintProvider(), steamAppId: "640820");
 
         private GameDefinition(string id, string name, string appDataFolderName, string windowsGameFolderName, BlueprintProvider blueprintTypeProvider, bool isReadingGameFolder = true, string steamAppId = null, string macBundleName = null)
         {

@@ -45,6 +45,13 @@ namespace Arcemi.Models
         private sealed record GuideRecommendation(string Title, string Detail, GameDataMessageType Type,
             IGameDataAction Action) : IGameDataRecommendation;
 
+        internal static void AddGuideSpoilers(List<IGameData> content, string title, IReadOnlyList<IGameData> choices)
+        {
+            if (choices.Count > 0) {
+                content.Add(Object($"{title} · Spoilers", choices, isCollapsable: true));
+            }
+        }
+
         public static IGameDataTabs Tabs(Func<IReadOnlyList<IGameDataObject>> build) => new GuideTabs(build);
 
         public static IGameDataChecklist Checklist(string title, IReadOnlyList<GameDataCheck> items) =>

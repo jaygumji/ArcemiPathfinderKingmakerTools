@@ -40,7 +40,7 @@ else {
             @foreach (var item in Items) {
             var type = item.Type.OrIfEmpty("Item");
             <div class="inventory-row" @key="item">
-                <div class="text-truncate" title="@item.Name">@item.Name</div>
+                <div class="text-truncate" title="@item.Tooltip">@item.Name</div>
                 <div class="inventory-type" title="@type">
                     <img src="@item.GetIconUrl()" alt="@type" width="24" height="24" />
                 </div>

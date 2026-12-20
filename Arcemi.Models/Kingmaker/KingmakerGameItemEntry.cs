@@ -2,7 +2,7 @@
 {
     internal class KingmakerGameItemEntry : IGameItemEntry
     {
-        private readonly IGameResourcesProvider Res = GameDefinition.Pathfinder_WrathOfTheRighteous.Resources;
+        private readonly IGameResourcesProvider Res = GameDefinition.Pathfinder_Kingmaker.Resources;
         public KingmakerGameItemEntry(ItemModel item)
         {
             Ref = item;
@@ -14,7 +14,8 @@
         public string Blueprint => Ref.Blueprint;
         public string UniqueId { get; }
         public string Type => Ref.DisplayType;
-        public string Description => Ref.DisplayDescription;
+        public string Tooltip => Description.OrIfEmpty(Name);
+        public string Description => ((KingmakerBlueprintProvider)Res.Blueprints).Description(Blueprint) ?? Ref.DisplayDescription;
         public int Index => Ref.InventorySlotIndex;
         public bool IsLocked { get => Ref.IsNonRemovable; set => Ref.IsNonRemovable = value; }
 

@@ -20,61 +20,65 @@ namespace Arcemi.Models
         public string DisplayName { get; }
         public BlueprintTypeCategory Category { get; }
 
-        public static IReadOnlyList<BlueprintType> AllVendorItems = new[] {
-            PathfinderWotr.WotrBlueprintProvider.ItemArmor,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentBelt,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentFeet,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentGlasses,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentGloves,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentHead,
-            PathfinderWotr.WotrBlueprintProvider.Ingredient,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentNeck,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentRing,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentShirt,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentShoulders,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentUsable,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentWrist,
-            PathfinderWotr.WotrBlueprintProvider.ItemShield,
-            PathfinderWotr.WotrBlueprintProvider.ItemThiefTool,
-            PathfinderWotr.WotrBlueprintProvider.ItemWeapon,
-            PathfinderWotr.WotrBlueprintProvider.Item
-        };
+        public static IReadOnlyList<BlueprintType> AllVendorItems => ItemGroups.Vendor;
+        private static class ItemGroups
+        {
+            internal static readonly IReadOnlyList<BlueprintType> Vendor = new[] {
+                PathfinderBlueprintProvider.ItemArmor,
+                PathfinderBlueprintProvider.ItemEquipmentBelt,
+                PathfinderBlueprintProvider.ItemEquipmentFeet,
+                PathfinderBlueprintProvider.ItemEquipmentGlasses,
+                PathfinderBlueprintProvider.ItemEquipmentGloves,
+                PathfinderBlueprintProvider.ItemEquipmentHead,
+                PathfinderBlueprintProvider.Ingredient,
+                PathfinderBlueprintProvider.ItemEquipmentNeck,
+                PathfinderBlueprintProvider.ItemEquipmentRing,
+                PathfinderBlueprintProvider.ItemEquipmentShirt,
+                PathfinderBlueprintProvider.ItemEquipmentShoulders,
+                PathfinderBlueprintProvider.ItemEquipmentUsable,
+                PathfinderBlueprintProvider.ItemEquipmentWrist,
+                PathfinderBlueprintProvider.ItemShield,
+                PathfinderBlueprintProvider.ItemThiefTool,
+                PathfinderBlueprintProvider.ItemWeapon,
+                PathfinderBlueprintProvider.Item
+            };
 
-        private static ISet<BlueprintType> ItemAccessories { get; } = new HashSet<BlueprintType> {
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentBelt,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentFeet,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentGlasses,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentGloves,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentHead,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentNeck,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentRing,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentShirt,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentShoulders,
-            PathfinderWotr.WotrBlueprintProvider.ItemEquipmentWrist
-        };
+            internal static ISet<BlueprintType> ItemAccessories { get; } = new HashSet<BlueprintType> {
+                PathfinderBlueprintProvider.ItemEquipmentBelt,
+                PathfinderBlueprintProvider.ItemEquipmentFeet,
+                PathfinderBlueprintProvider.ItemEquipmentGlasses,
+                PathfinderBlueprintProvider.ItemEquipmentGloves,
+                PathfinderBlueprintProvider.ItemEquipmentHead,
+                PathfinderBlueprintProvider.ItemEquipmentNeck,
+                PathfinderBlueprintProvider.ItemEquipmentRing,
+                PathfinderBlueprintProvider.ItemEquipmentShirt,
+                PathfinderBlueprintProvider.ItemEquipmentShoulders,
+                PathfinderBlueprintProvider.ItemEquipmentWrist
+            };
+        }
 
-        public bool IsItemWeapon => Equals(PathfinderWotr.WotrBlueprintProvider.ItemWeapon);
+        public bool IsItemWeapon => Equals(PathfinderBlueprintProvider.ItemWeapon);
         public bool IsItemArmorOrShield => IsItemArmor || IsItemShield;
-        public bool IsItemArmor => Equals(PathfinderWotr.WotrBlueprintProvider.ItemArmor);
-        public bool IsItemShield => Equals(PathfinderWotr.WotrBlueprintProvider.ItemShield);
-        public bool IsItemAccessory => ItemAccessories.Contains(this);
-        public bool IsItemIngredient => Equals(PathfinderWotr.WotrBlueprintProvider.Ingredient);
-        public bool IsItemUsable => Equals(PathfinderWotr.WotrBlueprintProvider.ItemEquipmentUsable);
-        public bool IsItemNotable => Equals(PathfinderWotr.WotrBlueprintProvider.ItemNote);
+        public bool IsItemArmor => Equals(PathfinderBlueprintProvider.ItemArmor);
+        public bool IsItemShield => Equals(PathfinderBlueprintProvider.ItemShield);
+        public bool IsItemAccessory => ItemGroups.ItemAccessories.Contains(this);
+        public bool IsItemIngredient => Equals(PathfinderBlueprintProvider.Ingredient);
+        public bool IsItemUsable => Equals(PathfinderBlueprintProvider.ItemEquipmentUsable);
+        public bool IsItemNotable => Equals(PathfinderBlueprintProvider.ItemNote);
 
         public static ItemType GetItemType(string typeFullName)
         {
-            var type = new PathfinderWotr.WotrBlueprintProvider().GetType(typeFullName);
-            if (ReferenceEquals(type, PathfinderWotr.WotrBlueprintProvider.ItemWeapon)) {
+            if (typeFullName == null || !PathfinderBlueprintProvider.CommonTypes.TryGetValue(typeFullName, out var type)) return ItemType.Simple;
+            if (ReferenceEquals(type, PathfinderBlueprintProvider.ItemWeapon)) {
                 return ItemType.Weapon;
             }
-            if (ReferenceEquals(type, PathfinderWotr.WotrBlueprintProvider.ItemShield)) {
+            if (ReferenceEquals(type, PathfinderBlueprintProvider.ItemShield)) {
                 return ItemType.Shield;
             }
-            if (ReferenceEquals(type, PathfinderWotr.WotrBlueprintProvider.ItemArmor)) {
+            if (ReferenceEquals(type, PathfinderBlueprintProvider.ItemArmor)) {
                 return ItemType.Armor;
             }
-            if (ReferenceEquals(type, PathfinderWotr.WotrBlueprintProvider.ItemEquipmentUsable)) {
+            if (ReferenceEquals(type, PathfinderBlueprintProvider.ItemEquipmentUsable)) {
                 return ItemType.Usable;
             }
             return ItemType.Simple;
@@ -83,15 +87,15 @@ namespace Arcemi.Models
         public static bool IsStackableAtVendor(string typeFullName)
         {
             if (string.IsNullOrEmpty(typeFullName)) return false;
-            return IsStackable(new PathfinderWotr.WotrBlueprintProvider().GetType(typeFullName));
+            return typeFullName != null && PathfinderBlueprintProvider.CommonTypes.TryGetValue(typeFullName, out var type) && IsStackable(type);
         }
 
         public static bool IsStackable(BlueprintType type)
         {
-            return type.Equals(PathfinderWotr.WotrBlueprintProvider.ItemEquipmentUsable)
-                || type.Equals(PathfinderWotr.WotrBlueprintProvider.Ingredient)
-                || type.Equals(PathfinderWotr.WotrBlueprintProvider.Item)
-                || type.Equals(PathfinderWotr.WotrBlueprintProvider.ItemThiefTool);
+            return type.Equals(PathfinderBlueprintProvider.ItemEquipmentUsable)
+                || type.Equals(PathfinderBlueprintProvider.Ingredient)
+                || type.Equals(PathfinderBlueprintProvider.Item)
+                || type.Equals(PathfinderBlueprintProvider.ItemThiefTool);
         }
 
         public override int GetHashCode()

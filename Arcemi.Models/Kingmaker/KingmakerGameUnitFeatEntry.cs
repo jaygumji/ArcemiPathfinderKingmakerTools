@@ -9,7 +9,7 @@ namespace Arcemi.Models.Kingmaker
         {
             Model = (FeatureFactItemModel)model;
             if (Res.Blueprints.TryGet(model.Blueprint, out var blueprint)) {
-                Tooltip = string.Concat(blueprint.Name.Original, ", ", blueprint.Id, ", ", blueprint.Type.FullName);
+                Tooltip = ((KingmakerBlueprintProvider)Res.Blueprints).Description(blueprint.Id) ?? string.Concat(blueprint.Name.Original, ", ", blueprint.Id, ", ", blueprint.Type.FullName);
             }
         }
 

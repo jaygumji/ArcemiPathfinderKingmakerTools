@@ -1,5 +1,8 @@
 @{
     var rows = string.IsNullOrWhiteSpace(_term) ? Data.Rows : Data.Search(_term).ToArray();
+    if (!_includeMissing && Data.IsRecorded != null) {
+        rows = rows.Where(Data.IsRecorded).ToArray();
+    }
     var start = Math.Min(_start, Math.Max(0, (rows.Count - 1) / PageSize * PageSize));
 }
 <div class="col-12">
@@ -9,6 +12,9 @@
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
         <input type="search" class="form-control flex-grow-1 w-auto" aria-label="Search table"
                placeholder="Search any column" @bind="_term" @bind:event="oninput" @bind:after="Reset" />
+        @if (Data.IsRecorded != null) {
+            <label><input type="checkbox" @bind="_includeMissing" @bind:after="Reset" /> Include unrecorded entries</label>
+        }
         <span role="status">@(rows.Count == 0 ? 0 : start + 1)–@Math.Min(start + PageSize, rows.Count) of @rows.Count</span>
         <button type="button" class="btn btn-sm btn-secondary" disabled="@(start == 0)"
                 @onclick="() => _start = start - PageSize">Previous</button>
@@ -41,6 +47,13 @@
                                         <input type="number" class="form-control" style="min-width: 9rem" aria-label="@number.Label"
                                                min="@number.MinValue" max="@number.MaxValue" readonly="@(ReadOnly || number.IsReadOnly)" @bind="number.Value" />
                                     }
+                                    else if (Data.OptionsCell?.Invoke(row, column) is { } choice) {
+                                        <select class="form-select" style="min-width: 11rem" aria-label="@choice.Label" disabled="@(ReadOnly || choice.IsReadOnly)" @bind="choice.Value">
+                                            @foreach (var option in choice.Options) {
+                                                <option value="@option.Id">@option.Name</option>
+                                            }
+                                        </select>
+                                    }
                                     else {
                                         @row[column]
                                     }
@@ -68,6 +81,7 @@
     protected override void OnInitialized() => _term = InitialSearch ?? "";
     [Parameter] public GameDataTable Data { get; set; }
     private const int PageSize = 30;
+    private bool _includeMissing;
     private int _start;
     private string _term = "";
 

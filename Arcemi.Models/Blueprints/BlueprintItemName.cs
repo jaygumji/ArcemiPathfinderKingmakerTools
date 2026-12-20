@@ -14,7 +14,7 @@ namespace Arcemi.Models
             LastPart = Parts[Parts.Count - 1];
         }
 
-        private IReadOnlyList<string> Parts { get; }
+        internal IReadOnlyList<string> Parts { get; }
         private string FirstPart { get; }
         private string LastPart { get; }
         public string SimpleName { get; }
@@ -31,7 +31,7 @@ namespace Arcemi.Models
 
         public bool IsSpecialWeapon()
         {
-            if (!ReferenceEquals(Type, PathfinderWotr.WotrBlueprintProvider.ItemWeapon)) {
+            if (!ReferenceEquals(Type, PathfinderBlueprintProvider.ItemWeapon)) {
                 return false;
             }
             if (Enhancement > 0) return false;
@@ -46,7 +46,7 @@ namespace Arcemi.Models
 
         public bool IsNaturalWeapon()
         {
-            if (!ReferenceEquals(Type, PathfinderWotr.WotrBlueprintProvider.ItemWeapon)) {
+            if (!ReferenceEquals(Type, PathfinderBlueprintProvider.ItemWeapon)) {
                 return false;
             }
             if (Enhancement > 0) return false;
@@ -82,14 +82,14 @@ namespace Arcemi.Models
 
         public bool IsComponent()
         {
-            if (ReferenceEquals(Type, PathfinderWotr.WotrBlueprintProvider.ItemWeapon)) {
+            if (ReferenceEquals(Type, PathfinderBlueprintProvider.ItemWeapon)) {
                 return IsFinnean
                     || P1Eq("Weapon")
                     || PLEq("Weapon")
                     || PLEq("Shield")
                     || P3Eq("Shield");
             }
-            if (ReferenceEquals(Type, PathfinderWotr.WotrBlueprintProvider.ItemArmor)) {
+            if (ReferenceEquals(Type, PathfinderBlueprintProvider.ItemArmor)) {
                 return P1Eq("Shield")
                     || P1Eq("Buckler")
                     || PLEq("Armor")

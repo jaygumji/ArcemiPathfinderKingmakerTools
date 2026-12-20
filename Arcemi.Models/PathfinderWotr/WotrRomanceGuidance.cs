@@ -62,7 +62,7 @@ namespace Arcemi.Models.PathfinderWotr
             if (Chapter < 5) {
                 tips.Add(Recommendation("Chapter 5 · Back from the dream", "The conversation after the dream records the romance conclusion. The true ending is tracked separately."));
             }
-            AddTips(content, tips);
+            AddGuideSpoilers(content, "Later acts", tips);
             if (CanReset()) {
                 string origin = Seen("295c26e3633cd9541af225aeb210ea58") ? "The prison conversation recorded a mistake. " : "";
                 content.Add(Recommendation("Optional repair", origin + "Remove the ArueshalaeRomance_Fail entry and its fact. This leaves dialogue history intact.",
@@ -128,14 +128,7 @@ namespace Arcemi.Models.PathfinderWotr
             if (Chapter < 6 && !Seen("cb9c857f03259f8479d5c30142d06825")) {
                 tips.Add(Recommendation("Threshold · Final conversation", "Declaring love and inviting Galfrey to the final battle starts her romance ending."));
             }
-            AddTips(content, tips);
-        }
-
-        private static void AddTips(List<IGameData> content, List<IGameData> tips)
-        {
-            if (tips.Count > 0) {
-                content.Add(Object("Later acts · Spoilers", tips, isCollapsable: true));
-            }
+            AddGuideSpoilers(content, "Later acts", tips);
         }
     }
 }

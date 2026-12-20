@@ -27,7 +27,8 @@ namespace Arcemi.Models.PathfinderWotr
         private static readonly Reply Trust = new("1ac80670087405e4fab69eab095bc292", "f302b0d4-cd90-4cb2-a46b-29b2b7132b45", "Trust Lann to carry out his plan.");
         private static readonly Reply Refuse = new("81ba36148fd59104abd5fd66381368e3", "4e571002-0cca-448d-bf3f-2b81cb4b413d", "Refuse to let Lann face the danger alone.");
         internal static IEnumerable<string> DialogueKeys =>
-            new[] { FreePrisoners, LeavePrisoners, Recruit, SaveTemple, Appeal, Trust, Refuse }.Select(r => r.Key).Concat(CompanionKeys).Concat(MythicChoices.Select(c => c.Answer.Key));
+            new[] { FreePrisoners, LeavePrisoners, Recruit, SaveTemple, Appeal, Trust, Refuse }.Select(r => r.Key).Concat(AscensionDialogueKeys)
+                .Concat(CompanionKeys).Concat(MythicChoices.Select(c => c.Answer.Key));
 
         private GameDataCheck Choice(Reply reply, string effect, GameDataCheckState state)
         {

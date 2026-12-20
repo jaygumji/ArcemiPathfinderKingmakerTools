@@ -242,6 +242,14 @@ namespace Arcemi.Tests
                 var guide = new W40KDHCaseGuide(state, provider, catalogue, roster.ToHashSet()).Create();
                 return Assert.Single(guide.Properties.OfType<GameDataBrowser>().Single().Entries());
             }
+            var opened = saved with { Cases = [new(caseId, "Opened", null, null, 0, null)] };
+            IEnumerable<IGameDataRecommendation> Leads(W40KDHInvestigations state, params string[] units) =>
+                Assert.IsAssignableFrom<IGameDataObject>(Current(state, units).Details("")).Properties.OfType<IGameDataRecommendation>();
+            Assert.Empty(Leads(opened));
+            Assert.Equal("Review pending analyses", Assert.Single(Leads(opened, companion)).Title);
+            Assert.Empty(Leads(opened with { Studies = new HashSet<string> { study } }, companion));
+            Assert.Empty(Leads(opened with { Cases = [new(caseId, "Closed", null, null, 0, null)] }, companion));
+            Assert.Empty(Leads(opened with { Clues = [new(clue, "Found", null, null, null, true)] }, companion));
             var entry = Current(saved);
             Assert.True(entry.Matches("Condition met"));
             Assert.True(entry.Matches("Outside roster"));

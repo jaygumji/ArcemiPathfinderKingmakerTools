@@ -26,7 +26,7 @@ namespace Arcemi.Models.Kingmaker
         public override IReadOnlyList<IBlueprintMetadataEntry> GetAvailableEntries(IEnumerable<IGameUnitBuffEntry> current)
         {
             var currentIds = new HashSet<string>(current.Select(x => x.Blueprint), StringComparer.Ordinal);
-            return Res.Blueprints.GetEntries(BlueprintTypeId.Ability)
+            return Res.Blueprints.GetEntries(KingmakerBlueprintProvider.Buff)
                 .Where(e => !currentIds.Contains(e.Id))
                 .ToArray();
         }

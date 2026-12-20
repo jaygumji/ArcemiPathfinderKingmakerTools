@@ -63,7 +63,12 @@
                                         <button class="btn btn-info" @onclick="() => SelectGameFolder(game)">...</button>
                                     </div>
                                     <p>
-                                        Choose the installation that contains Bundles/cheatdata.json.
+                                        @if (game.Definition == GameDefinition.Pathfinder_Kingmaker) {
+                                            <span>Choose the Kingmaker installation for localized names and descriptions. The bundled catalogue works without it.</span>
+                                        }
+                                        else {
+                                            <span>Choose the installation that contains Bundles/cheatdata.json.</span>
+                                        }
                                         @if (OperatingSystem.IsMacOS()) {
                                             <span>You can select the game's .app bundle directly.</span>
                                         }

@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 namespace Arcemi.Models.PathfinderWotr
 {
-    public class WotrBlueprintProvider : BlueprintProvider
+    public class WotrBlueprintProvider : PathfinderBlueprintProvider
     {
         public WotrBlueprintProvider() : base(LookupFullName, LookupId)
         {
@@ -21,9 +21,7 @@ namespace Arcemi.Models.PathfinderWotr
 
         internal string DialogueText(string key) => _dialogue?.Value.GetValueOrDefault(key);
 
-        public static BlueprintType Ability { get; } = new BlueprintType("", "Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility");
         public static BlueprintType AbilityAreaEffect { get; } = new BlueprintType("", "Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbilityAreaEffect");
-        public static BlueprintType AbilityResource { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintAbilityResource");
         public static BlueprintType AchievementData { get; } = new BlueprintType("", "Kingmaker.Achievements.Blueprints.AchievementData");
         public static BlueprintType ActivatableAbility { get; } = new BlueprintType("", "Kingmaker.UnitLogic.ActivatableAbilities.BlueprintActivatableAbility");
         public static BlueprintType ActiveCommandConsideration { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.Considerations.ActiveCommandConsideration");
@@ -34,7 +32,6 @@ namespace Arcemi.Models.PathfinderWotr
         public static BlueprintType AiSwitchWeapon { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.BlueprintAiSwitchWeapon");
         public static BlueprintType AiTouch { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.BlueprintAiTouch");
         public static BlueprintType AlignmentConsideration { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.Considerations.AlignmentConsideration");
-        public static BlueprintType Answer { get; } = new BlueprintType("", "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer");
         public static BlueprintType AnswersList { get; } = new BlueprintType("", "Kingmaker.DialogSystem.Blueprints.BlueprintAnswersList");
         public static BlueprintType ArbiterInstruction { get; } = new BlueprintType("", "Kingmaker.QA.Arbiter.BlueprintArbiterInstruction");
         public static BlueprintType ArbiterRoot { get; } = new BlueprintType("", "Kingmaker.QA.Arbiter.BlueprintArbiterRoot");
@@ -46,7 +43,6 @@ namespace Arcemi.Models.PathfinderWotr
         public static BlueprintType AreaPart { get; } = new BlueprintType("", "Kingmaker.Blueprints.Area.BlueprintAreaPart");
         public static BlueprintType AreaPreset { get; } = new BlueprintType("", "Kingmaker.Blueprints.Area.BlueprintAreaPreset");
         public static BlueprintType AreaTransition { get; } = new BlueprintType("", "Kingmaker.Blueprints.Area.BlueprintAreaTransition");
-        public static BlueprintType ArmorEnchantment { get; } = new BlueprintType("", "Kingmaker.Blueprints.Items.Ecnchantments.BlueprintArmorEnchantment");
         public static BlueprintType ArmorType { get; } = new BlueprintType("", "Kingmaker.Blueprints.Items.Armors.BlueprintArmorType");
         public static BlueprintType ArmorTypeConsideration { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.Considerations.ArmorTypeConsideration");
         public static BlueprintType ArmyHealthConsideration { get; } = new BlueprintType("", "Kingmaker.Armies.TacticalCombat.Brain.Considerations.ArmyHealthConsideration");
@@ -55,9 +51,7 @@ namespace Arcemi.Models.PathfinderWotr
         public static BlueprintType ArmyPresetList { get; } = new BlueprintType("", "Kingmaker.Kingdom.Blueprints.BlueprintArmyPresetList");
         public static BlueprintType ArmyRoot { get; } = new BlueprintType("", "Kingmaker.Kingdom.Blueprints.ArmyRoot");
         public static BlueprintType BarkBanter { get; } = new BlueprintType("", "Kingmaker.BarkBanters.BlueprintBarkBanter");
-        public static BlueprintType BookPage { get; } = new BlueprintType("", "Kingmaker.DialogSystem.Blueprints.BlueprintBookPage");
         public static BlueprintType Brain { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.BlueprintBrain");
-        public static BlueprintType Buff { get; } = new BlueprintType("", "Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff");
         public static BlueprintType BuffConsideration { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.Considerations.BuffConsideration");
         public static BlueprintType BuffNotFromCasterConsideration { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.Considerations.BuffNotFromCasterConsideration");
         public static BlueprintType BuffsAroundConsideration { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.Considerations.BuffsAroundConsideration");
@@ -90,7 +84,6 @@ namespace Arcemi.Models.PathfinderWotr
         public static BlueprintType CreditsTeams { get; } = new BlueprintType("", "Kingmaker.Blueprints.Credits.BlueprintCreditsTeams");
         public static BlueprintType CrusadeEvent { get; } = new BlueprintType("", "Kingmaker.Kingdom.Blueprints.BlueprintCrusadeEvent");
         public static BlueprintType CrusadeEventTimeline { get; } = new BlueprintType("", "Kingmaker.Kingdom.Blueprints.BlueprintCrusadeEventTimeline");
-        public static BlueprintType Cue { get; } = new BlueprintType("", "Kingmaker.DialogSystem.Blueprints.BlueprintCue");
         public static BlueprintType CueSequence { get; } = new BlueprintType("", "Kingmaker.DialogSystem.Blueprints.BlueprintCueSequence");
         public static BlueprintType CustomAiConsiderationsRoot { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.CustomAiConsiderationsRoot");
         public static BlueprintType Cutscene { get; } = new BlueprintType("", "Kingmaker.AreaLogic.Cutscenes.Cutscene");
@@ -131,9 +124,7 @@ namespace Arcemi.Models.PathfinderWotr
         public static BlueprintType EtudeConflictingGroup { get; } = new BlueprintType("", "Kingmaker.AreaLogic.Etudes.BlueprintEtudeConflictingGroup");
         public static BlueprintType FactConsideration { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.Considerations.FactConsideration");
         public static BlueprintType Faction { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintFaction");
-        public static BlueprintType Feature { get; } = new BlueprintType("", "Kingmaker.Blueprints.Classes.BlueprintFeature");
         public static BlueprintType FeatureReplaceSpellbook { get; } = new BlueprintType("", "Kingmaker.Blueprints.Classes.BlueprintFeatureReplaceSpellbook");
-        public static BlueprintType FeatureSelection { get; } = new BlueprintType("", "Kingmaker.Blueprints.Classes.Selection.BlueprintFeatureSelection");
         public static BlueprintType FeatureSelectMythicSpellbook { get; } = new BlueprintType("", "Kingmaker.Blueprints.Classes.BlueprintFeatureSelectMythicSpellbook");
         public static BlueprintType FollowersFormation { get; } = new BlueprintType("", "Kingmaker.Formations.FollowersFormation");
         public static BlueprintType Footprint { get; } = new BlueprintType("", "Kingmaker.Blueprints.Footrprints.BlueprintFootprint");
@@ -154,28 +145,9 @@ namespace Arcemi.Models.PathfinderWotr
         public static BlueprintType HiddenItem { get; } = new BlueprintType("Hidden", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.BlueprintHiddenItem");
         public static BlueprintType HitSystemRoot { get; } = new BlueprintType("", "Kingmaker.Visual.HitSystem.HitSystemRoot");
         public static BlueprintType HitThisRoundConsideration { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.Considerations.HitThisRoundConsideration");
-        public static BlueprintType Ingredient { get; } = new BlueprintType("Ingredient", BlueprintTypeCategory.Item, "Kingmaker.Craft.BlueprintIngredient");
         public static BlueprintType InRangeConsideration { get; } = new BlueprintType("In Range Consideration", "Kingmaker.AI.Blueprints.Considerations.InRangeConsideration");
         public static BlueprintType InteractionRoot { get; } = new BlueprintType("Interaction Root", "Kingmaker.Interaction.BlueprintInteractionRoot");
-        public static BlueprintType Item { get; } = new BlueprintType("Other", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.BlueprintItem");
-        public static BlueprintType ItemArmor { get; } = new BlueprintType("Armor", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Armors.BlueprintItemArmor");
-        public static BlueprintType ItemEquipmentBelt { get; } = new BlueprintType("Belt", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentBelt");
-        public static BlueprintType ItemEquipmentFeet { get; } = new BlueprintType("Feet", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentFeet");
-        public static BlueprintType ItemEquipmentGlasses { get; } = new BlueprintType("Glasses", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentGlasses");
-        public static BlueprintType ItemEquipmentGloves { get; } = new BlueprintType("Gloves", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentGloves");
-        public static BlueprintType ItemEquipmentHead { get; } = new BlueprintType("Head", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentHead");
-        public static BlueprintType ItemEquipmentNeck { get; } = new BlueprintType("Neck", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentNeck");
-        public static BlueprintType ItemEquipmentRing { get; } = new BlueprintType("Ring", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentRing");
-        public static BlueprintType ItemEquipmentShirt { get; } = new BlueprintType("Shirt", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentShirt");
-        public static BlueprintType ItemEquipmentShoulders { get; } = new BlueprintType("Shoulders", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentShoulders");
-        public static BlueprintType ItemEquipmentUsable { get; } = new BlueprintType("Usable", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentUsable");
-        public static BlueprintType ItemEquipmentWrist { get; } = new BlueprintType("Wrist", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipmentWrist");
-        public static BlueprintType ItemKey { get; } = new BlueprintType("Key", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.BlueprintItemKey");
-        public static BlueprintType ItemNote { get; } = new BlueprintType("Note", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.BlueprintItemNote");
-        public static BlueprintType ItemShield { get; } = new BlueprintType("Shield", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Shields.BlueprintItemShield");
         public static BlueprintType ItemsList { get; } = new BlueprintType("Items List", "Kingmaker.Blueprints.Items.BlueprintItemsList");
-        public static BlueprintType ItemThiefTool { get; } = new BlueprintType("Thief Tool", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.BlueprintItemThiefTool");
-        public static BlueprintType ItemWeapon { get; } = new BlueprintType("Weapon", BlueprintTypeCategory.Item, "Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon");
         public static BlueprintType KingdomBuff { get; } = new BlueprintType("Buff", "Kingmaker.Kingdom.Blueprints.BlueprintKingdomBuff");
         public static BlueprintType KingdomDeck { get; } = new BlueprintType("Deck", "Kingmaker.Kingdom.Blueprints.BlueprintKingdomDeck");
         public static BlueprintType KingdomEvent { get; } = new BlueprintType("Event", "Kingmaker.Kingdom.Blueprints.BlueprintKingdomEvent");
@@ -207,7 +179,6 @@ namespace Arcemi.Models.PathfinderWotr
         public static BlueprintType PartyFormation { get; } = new BlueprintType("", "Kingmaker.Formations.BlueprintPartyFormation");
         public static BlueprintType PersonageLimits { get; } = new BlueprintType("", "Kingmaker.Dungeon.Blueprints.BlueprintPersonageLimits");
         public static BlueprintType PhotoModeRoot { get; } = new BlueprintType("", "Kingmaker.Dungeon.Blueprints.BlueprintPhotoModeRoot");
-        public static BlueprintType Portrait { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintPortrait");
         public static BlueprintType Progression { get; } = new BlueprintType("", "Kingmaker.Blueprints.Classes.BlueprintProgression");
         public static BlueprintType Projectile { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintProjectile");
         public static BlueprintType ProjectileTrajectory { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintProjectileTrajectory");
@@ -216,7 +187,6 @@ namespace Arcemi.Models.PathfinderWotr
         public static BlueprintType QuestObjective { get; } = new BlueprintType("", "Kingmaker.Blueprints.Quests.BlueprintQuestObjective");
         public static BlueprintType Race { get; } = new BlueprintType("", "Kingmaker.Blueprints.Classes.BlueprintRace");
         public static BlueprintType RaceGenderDistribution { get; } = new BlueprintType("", "Kingmaker.UnitLogic.Customization.RaceGenderDistribution");
-        public static BlueprintType RaceVisualPreset { get; } = new BlueprintType("", "Kingmaker.Blueprints.CharGen.BlueprintRaceVisualPreset");
         public static BlueprintType RandomConsideration { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.Considerations.RandomConsideration");
         public static BlueprintType RandomEncounter { get; } = new BlueprintType("", "Kingmaker.RandomEncounters.Settings.BlueprintRandomEncounter");
         public static BlueprintType RandomEncountersRoot { get; } = new BlueprintType("", "Kingmaker.RandomEncounters.Settings.RandomEncountersRoot");
@@ -261,9 +231,7 @@ namespace Arcemi.Models.PathfinderWotr
         public static BlueprintType Tutorial { get; } = new BlueprintType("", "Kingmaker.Tutorial.BlueprintTutorial");
         public static BlueprintType UIInteractionTypeSprites { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintUIInteractionTypeSprites");
         public static BlueprintType UISound { get; } = new BlueprintType("", "Kingmaker.UI.BlueprintUISound");
-        public static BlueprintType Unit { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintUnit");
         public static BlueprintType UnitAnimationActionSubstitution { get; } = new BlueprintType("", "Kingmaker.Blueprints.UnitAnimationActionSubstitution");
-        public static BlueprintType UnitAsksList { get; } = new BlueprintType("", "Kingmaker.Visual.Sound.BlueprintUnitAsksList");
         public static BlueprintType UnitConditionConsideration { get; } = new BlueprintType("", "Kingmaker.AI.Blueprints.Considerations.UnitConditionConsideration");
         public static BlueprintType UnitCustomizationPreset { get; } = new BlueprintType("", "Kingmaker.UnitLogic.Customization.UnitCustomizationPreset");
         public static BlueprintType UnitFact { get; } = new BlueprintType("", "Kingmaker.Blueprints.Facts.BlueprintUnitFact");
@@ -274,8 +242,6 @@ namespace Arcemi.Models.PathfinderWotr
         public static BlueprintType UnitTemplate { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintUnitTemplate");
         public static BlueprintType UnitType { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintUnitType");
         public static BlueprintType UnitUpgrader { get; } = new BlueprintType("", "Kingmaker.EntitySystem.Persistence.Versioning.BlueprintUnitUpgrader");
-        public static BlueprintType UnlockableFlag { get; } = new BlueprintType("", "Kingmaker.Blueprints.BlueprintUnlockableFlag");
-        public static BlueprintType WeaponEnchantment { get; } = new BlueprintType("", "Kingmaker.Blueprints.Items.Ecnchantments.BlueprintWeaponEnchantment");
         public static BlueprintType WeaponType { get; } = new BlueprintType("", "Kingmaker.Blueprints.Items.Weapons.BlueprintWeaponType");
 
         private static readonly Dictionary<string, BlueprintType> LookupFullName = new Dictionary<string, BlueprintType>(StringComparer.Ordinal) {

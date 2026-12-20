@@ -15,8 +15,11 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public bool IsCompleted => State == "Completed";
     }
 
-    internal sealed class W40KDHQuestObjective(string blueprint, string state)
-        : W40KDHQuestState(blueprint, state), IGameStateQuestObjectiveEntry;
+    internal sealed class W40KDHQuestObjective(string blueprint, string state, bool visible = false)
+        : W40KDHQuestState(blueprint, state), IGameStateQuestObjectiveEntry
+    {
+        public bool Visible { get; } = visible;
+    }
 
     internal abstract class W40KDHQuestState(string blueprint, string state)
     {

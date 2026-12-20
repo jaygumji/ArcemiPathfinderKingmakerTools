@@ -145,7 +145,7 @@ namespace Arcemi.Models
 
         public IEnumerable<IBlueprintMetadataEntry> GetAvailableArmyUnits()
         {
-            var blueprints = Blueprints.GetEntries(PathfinderWotr.WotrBlueprintProvider.Unit);
+            var blueprints = Blueprints.GetEntries(PathfinderBlueprintProvider.Unit);
             return blueprints.Where(b => b.Name.StartsWith("Army"));
         }
 
@@ -360,7 +360,7 @@ namespace Arcemi.Models
         {
             get {
                 if (_weaponEnchantments is object) return _weaponEnchantments;
-                return _weaponEnchantments = LoadEnchantments(PathfinderWotr.WotrBlueprintProvider.WeaponEnchantment, Enchantments.Weapon.All);
+                return _weaponEnchantments = LoadEnchantments(PathfinderBlueprintProvider.WeaponEnchantment, Enchantments.Weapon.All);
             }
         }
 
@@ -368,7 +368,7 @@ namespace Arcemi.Models
         {
             get {
                 if (_armorEnchantments is object) return _armorEnchantments;
-                return _armorEnchantments = LoadEnchantments(PathfinderWotr.WotrBlueprintProvider.ArmorEnchantment, Enchantments.Armor.All);
+                return _armorEnchantments = LoadEnchantments(PathfinderBlueprintProvider.ArmorEnchantment, Enchantments.Armor.All);
             }
         }
 
