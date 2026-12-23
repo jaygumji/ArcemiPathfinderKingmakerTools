@@ -150,7 +150,7 @@
     [Parameter]
     public IGameUnitModel Unit { get; set; }
     private IEnumerable<IGameUnitFeatEntry> Feats => Unit.Feats
-        .Where(f => SearchTerm.IsEmpty() || f.DisplayName.ILike(SearchTerm))
+        .Where(f => SearchTerm.IsEmpty() || f.DisplayName.ILike(SearchTerm) || f.Tooltip.ILike(SearchTerm))
         .OrderBy(f => f.DisplayName);
 
     private IEnumerable<SelectableFeat> AvailableFeatsBase => Unit.Feats.AvailableEntries.Where(IsValidFeat).Select(e => new SelectableFeat(e)).OrderBy(f => f.DisplayName);

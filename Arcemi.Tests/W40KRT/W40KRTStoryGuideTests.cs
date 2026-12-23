@@ -55,6 +55,84 @@ namespace Arcemi.Tests.W40KRT
             return page.Properties.OfType<IGameDataChecklist>().SelectMany(c => c.Items).Single(c => c.Label == label);
         }
 
+        private static IGameDataObject Nomos(W40KRTGameStateModel state) => Pages(state, "Secret ending").Single();
+
+        [Fact]
+        public void NomosTracksTheVesselAndFinalChoiceSeparately()
+        {
+            var state = State("d9769fcc0b4f46aa88f3262ba8ac573e", "fc003f40fdac44619ba3e79fa11fe122",
+                "4696eb150795403dba6b1794d48b7447");
+            state.Player.Chapter = 5;
+            var page = Nomos(state);
+            Assert.Equal("Active", Row(page, "Secret ending route").Status);
+            Assert.Equal("Hope", Row(page, "Final alignment").Status);
+            Assert.Equal("Asclepius", Row(page, "Active vessel").Status);
+            Assert.Equal("Not recorded", Row(page, "Face Nomos · “Act now, my child.”").Status);
+
+            var dialog = state.Player.GetAccessor().UnderlyingObject["m_Dialog"];
+            dialog["ShownCues"] = new JArray("f17535fcc6254c0ba35b1aa0f24b7a4a");
+            dialog["SelectedAnswers"] = new JArray("ed0f0d4607a246c9a6bf3a2ab6c18af1", "e677530065394b9e95525cd18a70a4b8");
+            page = Nomos(state);
+            Assert.Equal("Seen", Row(page, "Nomos appeared").Status);
+            Assert.Equal("Final answer recorded", page.Properties.OfType<IGameDataRecommendation>().Single().Title);
+        }
+
+        [Fact]
+        public void NomosCollapsesLaterChaptersAndChecksActiveBlockers()
+        {
+            const string taken = "0469e4ec1c4143c6acf6122c3f7e164c";
+            var state = State(taken);
+            state.Player.Chapter = 2;
+            Assert.Contains("Trazyn", Nomos(state).Properties.OfType<IGameDataRecommendation>().Single().Detail);
+            state.Etudes.FactsById[taken].Single().IsActive = false;
+            var page = Nomos(state);
+            Assert.DoesNotContain(page.Properties.OfType<IGameDataChecklist>(), c => c.Title == "Final confrontation");
+            Assert.DoesNotContain("Trazyn", page.Properties.OfType<IGameDataRecommendation>().Single().Detail);
+            state.Player.GetAccessor().UnderlyingObject["m_Dialog"]["SelectedAnswers"] = new JArray("207e27ce4b5c4a4f94c85b146ecc13c1");
+            Assert.Contains("attacked", Nomos(state).Properties.OfType<IGameDataRecommendation>().Single().Detail);
+        }
+
+        private const string Parent = "d63348a72fd04c51b0317667dd8f670f";
+        private const string OldWays = "fb8194a2fb67489b86a6cc239f433030";
+        private const string NewWays = "f7c4d99c22a74782b7a9a985cfb3141b";
+
+        private static IGameDataAction FamilyAction(W40KRTGameStateModel state) =>
+            Pages(state, "Companions").Single(p => p.Name == "Abelard").Properties
+                .OfType<IGameDataRecommendation>().SingleOrDefault(r => r.Action != null)?.Action;
+
+        [Fact]
+        public void AbelardFamilyChoicePreservesOldWaysAndLinksParentOnReload()
+        {
+            var state = State(Parent, OldWays);
+            state.Etudes.FactsById[Parent].Single().UniqueId = "parent-id";
+            var action = FamilyAction(state);
+            action.Invoke();
+            action.Invoke();
+
+            var data = JObject.Parse(state.Player.GetAccessor().UnderlyingObject.ToString());
+            var refs = new References();
+            refs.VisitTree(null, data);
+            var reloaded = new W40KRTGameStateModel(new PlayerModel(new ModelDataAccessor(data, refs)), []);
+            Assert.True(reloaded.Etudes.FactsById[OldWays].Single().IsActive);
+            var added = reloaded.Etudes.FactsById[NewWays].Single();
+            Assert.True(added.IsActive);
+            Assert.Equal("parent-id", (string)added.GetAccessor().UnderlyingObject["m_Sources"][0]["m_FactRef"]["FactId"]);
+            Assert.Equal(EtudeStates.Started, reloaded.Etudes.EntriesById[NewWays].Single().Value);
+            Assert.Null(FamilyAction(reloaded));
+        }
+
+        [Fact]
+        public void AbelardRejectsStaleRepairWhenOldWaysIsDuplicated()
+        {
+            var state = State(Parent, OldWays);
+            state.Etudes.FactsById[Parent].Single().UniqueId = "parent-id";
+            var action = FamilyAction(state);
+            state.Etudes.AddEntry(OldWays);
+            action.Invoke();
+            Assert.Null(FamilyAction(state));
+            Assert.Empty(state.Etudes.FactsById[NewWays]);
+        }
+
         [Fact]
         public void RecognizesRouteFactsAndDistinguishesJealousyFromEndings()
         {
@@ -193,6 +271,20 @@ namespace Arcemi.Tests.W40KRT
             Assert.Contains(Tips(), r => r.Title == "Before Chapter 3");
             state.Etudes.EntriesById[beauty].Single().Value = "Completed";
             Assert.DoesNotContain(Tips(), r => r.Title == "Before Chapter 3");
+        }
+
+        [Fact]
+        public void EogunnSelfKnowledgeErrandAppearsInHisCompanionStory()
+        {
+            var state = State();
+            state.Player.QuestBook.Facts.Items.Add((_, obj) => {
+                obj["$type"] = QuestFactItemModel.TypeRefCode;
+                obj["Blueprint"] = "484dd7f5a98d4d83aad809c7b6ef989d";
+                obj["m_State"] = "Started";
+            });
+            var pages = Pages(state, "Companions");
+            Assert.Equal("Story recorded", Row(pages[0], "Eogunn").Status);
+            Assert.Equal("Started", Row(pages[1], "Self-Knowledge").Status);
         }
 
         [Fact]

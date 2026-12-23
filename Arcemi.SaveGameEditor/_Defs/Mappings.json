@@ -307,6 +307,8 @@
     {"id": "64e8b7d5f1ae91d45bbf1e56a3fdff01", "name": "Dhampir"}
   ],
   "characters": [
+    { "id": "2e5e746cc6d043ab8d395c67d07ac56b", "name": "Eogunn", "portrait": "c150804fd68c4c328a9dac0f59546a57", "gameId": "W40KRT" },
+    { "id": "725300e314d74125b85d76675937c457", "name": "Nuncius", "portrait": "a350677333ab4250b266c8b2c569200e", "gameId": "W40KRT" },
     { "id": "5820bb4a67764af2b99ed6a01e6cb86b", "name": "Haymar Devos", "portrait": "ae7ebcd0df5e420e82f2161b1b4f529f", "gameId": "W40KDH" },
     { "id": "35bf6276c8b44dadac02be0a2bdb8f28", "name": "Epione Spes", "portrait": "29834a8100f247ac995dde0ae448e9f8", "gameId": "W40KDH" },
     { "id": "e1dbaf72f5654c82aa81a9a49eb5d02f", "name": "Laarthyr Cairnareth", "portrait": "20d66104c77e47238af6bdcb9e60fdcf", "gameId": "W40KDH" },

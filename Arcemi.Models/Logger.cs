@@ -26,7 +26,7 @@ namespace Arcemi.Models
             return new {
                 ex.Message,
                 ex.StackTrace,
-                InnerException = ex.InnerException is null ? null : GetExceptionObject(ex)
+                InnerException = ex.InnerException is null ? null : GetExceptionObject(ex.InnerException)
             };
         }
 

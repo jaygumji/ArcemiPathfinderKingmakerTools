@@ -120,6 +120,57 @@ namespace Arcemi.Tests.W40KRT
         }
 
         [Fact]
+        public void RepairEogunnPreservesOfficerAndTheExistingForgeWorldGrant()
+        {
+            const string eogunn = "2e5e746cc6d043ab8d395c67d07ac56b";
+            const string manipulus = "b901e045ca514d53bae43f4a9ecdf0b4";
+            const string analyticsPreset = "57cc775543b84400a00fce0a93681dfc";
+            const string analytics = "06a6304a4bb64df39f03319ca284de40";
+            const string officerPath = "33725d84e95e4323ac46d8fbf899b250";
+            using var file = new RogueTraderSave(new JArray(), new JArray(
+                Feature("6ba65fc6da1e40cf929d922f5b021a52", "forge"), Feature(analyticsPreset, "analytics"),
+                Feature(manipulus, "occupation"), Feature(officerPath, "officer", rank: 15)),
+                level: 15, companion: true, blueprint: eogunn);
+            var unit = file.Document.Game.Characters.Last();
+            unit.Progression.RepairSelections();
+            using var reopened = file.Reopen();
+            var restored = reopened.Game.Characters.Last();
+            Assert.Equal(15, restored.Progression.CurrentLevel);
+            var occupation = restored.Progression.Selections.Single(s => s.Name == "Occupation");
+            Assert.True(occupation.IsReadOnly);
+            Assert.Equal(manipulus, occupation.Feature);
+            Assert.Contains("Manipulus", Assert.Single(occupation.Options).Name);
+            Assert.Equal(analytics, restored.Progression.Selections.Single(s => s.Name == "Forge World").Feature);
+            Assert.Contains(restored.Progression.Selections, s => s.Feature == "93d2b8c0a10d4cd0a20a897124cbf3e5");
+            Assert.Single(restored.Feats, f => f.Blueprint == analyticsPreset);
+            Assert.DoesNotContain(restored.Feats, f => f.Blueprint == analytics);
+            Assert.Single(restored.Feats, f => f.Blueprint == manipulus);
+        }
+
+        [Theory]
+        [InlineData("884b70bd817640dda143966166587b98", "fc99021ab6c74f87b1fea95f40451e53")]
+        [InlineData("cabf247f1fb3494289f48a48512132f3", "fc99021ab6c74f87b1fea95f40451e53")]
+        [InlineData("73c59c9ec5bd4c929be80e15d7f88c73", "903eb1ca6d81465f87f06337ccd81a6a")]
+        [InlineData("c222cb0668ea49f4a9ac04de2a3e25ba", "b65508c9f2b04ce9ab389c87587d4cd7")]
+        public void RepairKeepsCompanionOccupationsOutOfPlayerChoices(string blueprint, string occupation)
+        {
+            const string unknown = "7882e53a3f1b412989ed3e45ba1592a0";
+            using var file = new RogueTraderSave(new JArray(), new JArray(Feature(occupation, "occupation")),
+                level: 20, companion: true, blueprint: blueprint);
+            var unit = file.Document.Game.Characters.Last();
+            unit.Progression.RepairSelections();
+            Assert.Contains(unit.Progression.Selections, s => s.Feature == occupation && s.IsReadOnly);
+            if (blueprint == "c222cb0668ea49f4a9ac04de2a3e25ba") {
+                Assert.Contains(unit.Progression.Selections, s => s.Feature == unknown && s.IsReadOnly);
+            }
+            using var player = new RogueTraderSave(new JArray(), new JArray(), level: 1);
+            var captain = player.Document.Game.MainCharacter;
+            captain.Progression.RepairSelections();
+            Assert.DoesNotContain(captain.Progression.Selections.SelectMany(s => s.Options),
+                option => option.Id == occupation || option.Id == unknown || option.Id == "b901e045ca514d53bae43f4a9ecdf0b4");
+        }
+
+        [Fact]
         public void RepairingStellasMissingSelectionsRestoresHerMiraculistAndZealotChoices()
         {
             const string stella = "749a845097f94b0186c2a30db8ce620f";

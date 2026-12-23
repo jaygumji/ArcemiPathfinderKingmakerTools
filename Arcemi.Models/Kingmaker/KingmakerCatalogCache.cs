@@ -54,7 +54,7 @@ namespace Arcemi.Models.Kingmaker
             }
         }
 
-        internal static void Write(string path, string stamp, KingmakerCatalog catalog)
+        internal static bool Write(string path, string stamp, KingmakerCatalog catalog)
         {
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try {
@@ -72,9 +72,11 @@ namespace Arcemi.Models.Kingmaker
                 finally {
                     File.Delete(temporary);
                 }
+                return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
                 Logger.Current.Warning($"Could not cache Kingmaker catalogue. {ex.Message}");
+                return false;
             }
         }
     }

@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -6,11 +7,15 @@ using System.Text;
 
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
+    [JsonObject(MemberSerialization.OptIn)]
     internal sealed class W40KDHCreationCatalogue
     {
         public const string CareerType = "Kingmaker.UnitLogic.Progression.Paths.BlueprintCareerPath";
+        [JsonProperty]
         private string _careerSelection;
+        [JsonProperty]
         private string _origin;
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, CareerRank[]> _careers = new();
         internal sealed record CareerRank(string[] Features, string[] Selections);
         internal CareerRank[] Career(string id) => _careers.GetValueOrDefault(id);
@@ -81,10 +86,29 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
         public const string SelectionType = "Kingmaker.UnitLogic.Levelup.Selections.Feature.BlueprintSelectionFeature";
         public const string OriginType = "Kingmaker.UnitLogic.Progression.Paths.BlueprintOriginPath";
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, string> _prerequisites = new();
         public string Prerequisite(string selection) => selection == null ? null : _prerequisites.GetValueOrDefault(selection);
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, int> _groups = new();
         private readonly Dictionary<(string Owner, int Group), List<string>> _pools = new();
+
+        // JSON object keys cannot represent the composite owner/group key.
+        private sealed record Pool(string Owner, int Group, List<string> Features);
+
+        [JsonProperty(Required = Required.Always)]
+        private Pool[] Pools
+        {
+            get => _pools.Select(pair => new Pool(pair.Key.Owner, pair.Key.Group, pair.Value)).ToArray();
+            set {
+                foreach (var pool in value) {
+                    if (pool?.Owner == null || pool.Features == null || !_pools.TryAdd((pool.Owner, pool.Group), pool.Features)) {
+                        throw new JsonSerializationException("Invalid Dark Heresy selection pool.");
+                    }
+                }
+            }
+        }
+
 
         public void Read(string id, string type, ReadOnlySpan<byte> data)
         {

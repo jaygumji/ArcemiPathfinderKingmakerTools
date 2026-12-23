@@ -18,6 +18,8 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 ],
                 Counters: [],
                 Milestones: [
+                    new(OldWays, "Old Ways", "SeneschalOldWays"),
+                    new(NewWays, "New Ways", "SeneschalNewWays"),
                     new("983ed4b821274d5db407dbb25653efe9", "Werserian innocence proved", "ProvedWerserianInnocent"),
                     new("5e0550ba229b4a1db324ce1826e56fa1", "Werserian execution", "WerserianExecuted"),
                     new("b5ab75c5b33b489bac95a26e44cb4683", "Werserian and Gaprak marriage", "WerserianGaprakMarriage"),
@@ -25,7 +27,13 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                     new("2d59b94df2814016bf5a4f5699124b5d", "House honoured at the ceremony", "Ceremony_HouseVerserian")
                 ],
                 Choices: [
-                    new("6cb88c193b1c47e1a8440663e1e52206", "Tell the governor of Dargonus that you will bestow the honour on the Werserians.", "House honoured", "Dargonus", 2, 2)
+                    new("6936de9bc9d643fda835fb5b5cb69ad8", "Tell Abelard that Theodora trusted in established procedures and died.", "New Ways", "Dark Echelons · Reprimand", 1, 1),
+                    new("7180d6883bc34852af8f7cf97f8ab594", "Ask him to respect you as Lord Captain and make new decisions together.", "New Ways", "Dark Echelons · Reprimand", 1, 1),
+                    new("b2cd69836dde469cad19c28930dbbe1c", "Agree to follow his recommendations in future.", "Old Ways", "Dark Echelons · Reprimand", 1, 1),
+                    new("23df29fdb1e449c1ab861e9aac8c14b7", "Say you value what Theodora created and see no reason to change procedures.", "Old Ways", "Dark Echelons · Reprimand", 1, 1),
+                    new("6cb88c193b1c47e1a8440663e1e52206", "Tell the governor of Dargonus that you will bestow the honour on the Werserians.", "House honoured", "Dargonus", 2, 2),
+                    new("0c26886459a24f7b9403d3760104e89a", "With Old Ways active, ask if he wishes to return to his family.", "Opens follow-up", "Blood Ties · Family", 4, 4),
+                    new("7def6a89894a4a9fa18f32f0678b0f62", "Grant him leave to return to Dargonus when things settle down.", "New Ways", "Blood Ties · Family", 4, 4)
                 ]),
             new("Argenta", "ec7f34b2ef6d4624af3e5024f4fc8e6e",
                 Quests: [
@@ -244,6 +252,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                     new("ba6b1d7a0ba34fffac5c7d456dad6555", "The Price of Righteousness", "PriceOfLife_quest"),
                     new("c97d65e69dee458cae3b765b85d92f35", "Nuncius's Faults", "BrokenNuncius_errand"),
                     new("ee83de0859be4f21b8077214e0ee950d", "The Nuncius Question", "TalkToEogan_errand"),
+                    new("484dd7f5a98d4d83aad809c7b6ef989d", "Self-Knowledge", "ManipulusSelfsurgery_errand"),
                     new("943d66809452400f92095de3fd3a87bb", "Those We Left Behind", "ThoseWhoLeft_quest")
                 ],
                 Counters: [],

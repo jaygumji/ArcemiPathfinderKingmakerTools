@@ -144,7 +144,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         private string ObjectiveHint(Record quest)
         {
             var provider = GameDefinition.Warhammer40K_RogueTrader.Resources.Blueprints;
-            var objectives = _quests[quest.Id].Where(q => q.State == "Started")
+            var objectives = _quests[quest.Id].Where(q => q.State == "Started" && q.PersistentObjectives != null)
                 .SelectMany(q => q.PersistentObjectives)
                 .Where(o => o.IsVisible && o.State == "Started" && !string.IsNullOrEmpty(o.Blueprint))
                 .OrderBy(o => o.Order)

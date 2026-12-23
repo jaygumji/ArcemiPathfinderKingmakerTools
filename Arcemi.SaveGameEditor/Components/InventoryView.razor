@@ -140,6 +140,9 @@ else {
         if (M(i.Type)) s += 200;
         if (C(i.Blueprint)) s += 100;
         if (C(i.Name)) s += 100;
+        else if (i.Blueprint != null && Resources.Blueprints.TryGet(i.Blueprint, out var entry) && C(entry.Name.Original)) {
+            s += 100;
+        }
         if (C(i.Type)) s += 100;
         if (C(i.Description)) s += 50;
 

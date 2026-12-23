@@ -86,129 +86,195 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
             AddableFeats = entries.Where(entry => GetRuntimeType(entry) == W40KDHOwlFeatureWriter.FeatureBlueprintType).ToArray();
             AddableItems = entries.Where(entry => W40KDHOwlItemWriter.GetItemType(GetRuntimeType(entry)) is not null).ToArray();
 
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            LocalizationCache = null;
             if (string.IsNullOrEmpty(args.GameFolder)) return Task.CompletedTask;
             var packPath = Path.Combine(args.GameFolder, "Bundles", "blueprints-pack.bbp");
             var localizationPath = Path.Combine(args.GameFolder, "WH40KDH_Data", "StreamingAssets", "Localization", "enGB.json");
-            if (!File.Exists(packPath) || !File.Exists(localizationPath)) return Task.CompletedTask;
-
-            try {
-                var localization = ReadLocalization(localizationPath);
-                using var stream = File.OpenRead(packPath);
-                using var reader = new BinaryReader(stream);
-                var count = reader.ReadInt32();
-                if (count <= 0 || count > 250_000 || 4L + 20L * count > stream.Length) return Task.CompletedTask;
-
-                var index = new Dictionary<Guid, uint>();
-                for (var i = 0; i < count; i++) {
-                    var id = new Guid(reader.ReadBytes(16));
-                    var offset = reader.ReadUInt32();
-                    if (offset >= 4L + 20L * count && offset < stream.Length) index.TryAdd(id, offset);
-                }
-                var offsets = index.Values.Distinct().Order().Select(offset => (long)offset).Append(stream.Length).ToArray();
-                var cases = new W40KDHCaseCatalogue(entries);
-                var decisions = new W40KDHDecisions();
-                var conversations = new W40KDHConversations();
-                var story = entries.Where(entry => GetRuntimeType(entry) is
-                    "Kingmaker.Framework.DetectiveSystem.BlueprintCase" or "Kingmaker.Framework.DetectiveSystem.BlueprintCaseQuestion"
-                    or "Kingmaker.Framework.DetectiveSystem.BlueprintClue" or "Kingmaker.Framework.DetectiveSystem.BlueprintConclusion"
-                    or "Kingmaker.Framework.DetectiveSystem.BlueprintClueStudy"
-                    or "Kingmaker.Framework.DetectiveSystem.BlueprintClueAddendum" or "Kingmaker.Framework.DetectiveSystem.BlueprintCaseAnswer"
-                    or "Kingmaker.Blueprints.Area.BlueprintArea"
-                    or W40KDHCreationCatalogue.OriginType or W40KDHCreationCatalogue.SelectionType or W40KDHCreationCatalogue.CareerType
-                    or "Kingmaker.Blueprints.Quests.BlueprintQuest" or "Kingmaker.Blueprints.Quests.BlueprintQuestObjective"
-                    or W40KDHAlignment.RootType
-                    or "Kingmaker.DialogSystem.Blueprints.BlueprintDialog"
-                    or "Kingmaker.DialogSystem.Blueprints.BlueprintAnswersList"
-                    or "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer" or "Kingmaker.DialogSystem.Blueprints.BlueprintCue");
-                var candidates = AddableFeats.Concat(AddableItems).Concat(story)
-                    .Select(entry => (Entry: entry, Offset: index.GetValueOrDefault(Guid.ParseExact(entry.Guid, "N"))))
-                    .Where(candidate => candidate.Offset != 0).OrderBy(candidate => candidate.Offset);
-                foreach (var (entry, offset) in candidates) {
-                    var end = offsets[Array.BinarySearch(offsets, (long)offset) + 1];
-                    if (end - offset is < 25 or > 65_536) continue;
-                    stream.Position = offset;
-                    var data = reader.ReadBytes((int)(end - offset)).AsSpan();
-                    if (data.Length < 25 || !data.EndsWith(Encoding.ASCII.GetBytes(entry.Guid))) continue;
-
-                    var type = GetRuntimeType(entry);
-                    if (W40KDHOwlItemWriter.GetItemType(type) != null && W40KDHItemRules.Read(data, type, this) is { } rules) {
-                        _itemRules[entry.Guid] = rules;
-                    }
-                    if (type == W40KDHCreationCatalogue.CareerType) {
-                        Creation.ReadCareer(entry.Guid, data);
-                        continue;
-                    }
-                    if (type is W40KDHCreationCatalogue.OriginType or W40KDHCreationCatalogue.SelectionType or W40KDHOwlFeatureWriter.FeatureBlueprintType) {
-                        Creation.Read(entry.Guid, type, data);
-                        Creation.RegisterOrigin(entry);
-                        if (type != W40KDHOwlFeatureWriter.FeatureBlueprintType) {
-                            continue;
-                        }
-                    }
-                    if (type is "Kingmaker.Blueprints.Quests.BlueprintQuest" or "Kingmaker.Blueprints.Quests.BlueprintQuestObjective") {
-                        bool objective = type == "Kingmaker.Blueprints.Quests.BlueprintQuestObjective";
-                        SetName(entry, QuestTitle(data, localization, objective));
-                        continue;
-                    }
-                    if (type == W40KDHAlignment.RootType) {
-                        AlignmentThresholds = W40KDHAlignment.ReadThresholds(data, out var rewards);
-                        MarkRewards = rewards;
-                        continue;
-                    }
-                    if (type.StartsWith(W40KDHCaseCatalogue.Prefix, StringComparison.Ordinal)) {
-                        var text = LocalizedFields(data, localization, skipEmpty: type == W40KDHCaseCatalogue.Prefix + "BlueprintClue");
-                        SetName(entry, text.FirstOrDefault());
-                        cases.Read(entry.Guid, data, type is W40KDHCaseCatalogue.Prefix + "BlueprintCase"
-                            or W40KDHCaseCatalogue.Prefix + "BlueprintClue" ? text.ElementAtOrDefault(1) : null);
-                        continue;
-                    }
-                    if (type.StartsWith("Kingmaker.DialogSystem.Blueprints.", StringComparison.Ordinal)) {
-                        conversations.Read(entry.Guid, data, this);
-                    }
-                    if (type == "Kingmaker.DialogSystem.Blueprints.BlueprintDialog") {
-                        continue;
-                    }
-                    if (type == "Kingmaker.DialogSystem.Blueprints.BlueprintAnswersList") {
-                        decisions.ReadList(entry.Guid, data, this);
-                        continue;
-                    }
-                    if (type == "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer") {
-                        decisions.ReadAnswer(entry.Guid, data);
-                    }
-                    if (type is "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer" or "Kingmaker.DialogSystem.Blueprints.BlueprintCue"
-                        or "Kingmaker.Blueprints.Area.BlueprintArea") {
-                        string label = LocalizedFields(data, localization).FirstOrDefault();
-                        SetName(entry, label);
-                        cases.ReadSource(entry.Guid, label);
-                        continue;
-                    }
-                    if (type == W40KDHOwlFeatureWriter.FeatureBlueprintType) {
-                        Presets.Read(entry, data);
-                        if (entry.Name?.StartsWith("AlignmentMarks_", StringComparison.Ordinal) == true) {
-                            var text = LocalizedFields(data, localization, skipEmpty: true);
-                            SetName(entry, text.FirstOrDefault());
-                            if (text.Count == 2) {
-                                _markDescriptions[entry.Guid] = W40KDHMarkReward.Describe(text[1]);
-                            }
-                            continue;
-                        }
-                    }
-                    var name = IsComponentless(data) ? ReadComponentlessName(data, localization) : null;
-                    // Sanctic includes a separate name and description for its granted shield.
-                    if (entry.Name == "Sanctic_Base_Feature") {
-                        name = "Sanctic";
-                    }
-                    SetName(entry, name ?? ReadLocalizedName(data[25..], localization));
-                }
-                Cases = cases;
-                Decisions = decisions;
-                Conversations = conversations;
+            if (!File.Exists(packPath) || !File.Exists(localizationPath)) {
+                LocalizationCache = LocalizationCacheInfo.Inspect(null, null, false, timer.Elapsed,
+                    "Dark Heresy blueprint pack or English localization is missing.");
+                return Task.CompletedTask;
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) {
+            try {
+                var storage = new W40KDHCatalogCache.Storage(args, packPath, localizationPath);
+                if (!args.RebuildLocalizationCache && File.Exists(storage.FilePath)) {
+                    args.ReportProgress?.Invoke(BlueprintLoadStage.ReadingLocalizationCache);
+                    if (storage.Read() is { } cached) {
+                        ApplyCache(entries, cached);
+                        LocalizationCache = LocalizationCacheInfo.Inspect(storage.FilePath, cached.Names.Count, true, timer.Elapsed, null);
+                        return Task.CompletedTask;
+                    }
+                }
+
+                args.ReportProgress?.Invoke(BlueprintLoadStage.IndexingGameAssets);
+                var names = IndexPack(entries, packPath, localizationPath);
+                string warning = null;
+                if (names.Count == 0) {
+                    warning = "No Dark Heresy localized names were found. Using blueprint names.";
+                }
+                else if (storage.FilePath != null) {
+                    args.ReportProgress?.Invoke(BlueprintLoadStage.WritingLocalizationCache);
+                    warning = storage.Write(new W40KDHCatalogCache(names, _itemRules, Creation, Presets, Cases,
+                        Decisions, Conversations, AlignmentThresholds, MarkRewards, _markDescriptions));
+                }
+                LocalizationCache = LocalizationCacheInfo.Inspect(storage.FilePath, names.Count, false, timer.Elapsed, warning);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) {
+                LocalizationCache = LocalizationCacheInfo.Inspect(null, null, false, timer.Elapsed,
+                    "Could not read Dark Heresy localization. Using available names.");
                 Logger.Current.Warning($"Could not read the Dark Heresy blueprint pack: {exception.Message}");
             }
-
             return Task.CompletedTask;
+        }
+
+        private void ApplyCache(BlueprintMetadataEntry[] entries, W40KDHCatalogCache cache)
+        {
+            foreach (var entry in entries) {
+                if (cache.Names.TryGetValue(entry.Guid, out string name)) {
+                    SetName(entry, name);
+                }
+            }
+            foreach (var (id, rules) in cache.Items) {
+                _itemRules[id] = rules;
+            }
+            foreach (var (id, description) in cache.Descriptions) {
+                _markDescriptions[id] = description;
+            }
+            Creation = cache.Creation;
+            Presets = cache.Presets;
+            Cases = cache.Cases;
+            Conversations = cache.Conversations;
+            Decisions = cache.Decisions;
+            AlignmentThresholds = cache.Thresholds;
+            MarkRewards = cache.Rewards;
+        }
+
+        private Dictionary<string, string> IndexPack(BlueprintMetadataEntry[] entries, string packPath, string localizationPath)
+        {
+            var names = new Dictionary<string, string>();
+            void RecordName(BlueprintMetadataEntry entry, string name)
+            {
+                if (!string.IsNullOrWhiteSpace(name) && name != "hidden") {
+                    names[entry.Guid] = name;
+                    SetName(entry, name);
+                }
+            }
+
+            var localization = ReadLocalization(localizationPath);
+            using var stream = File.OpenRead(packPath);
+            using var reader = new BinaryReader(stream);
+            var count = reader.ReadInt32();
+            if (count <= 0 || count > 250_000 || 4L + 20L * count > stream.Length) {
+                throw new InvalidDataException("Invalid Dark Heresy blueprint index.");
+            }
+
+            var index = new Dictionary<Guid, uint>();
+            for (var i = 0; i < count; i++) {
+                var id = new Guid(reader.ReadBytes(16));
+                var offset = reader.ReadUInt32();
+                if (offset >= 4L + 20L * count && offset < stream.Length) index.TryAdd(id, offset);
+            }
+            var offsets = index.Values.Distinct().Order().Select(offset => (long)offset).Append(stream.Length).ToArray();
+            var cases = new W40KDHCaseCatalogue(entries);
+            var decisions = new W40KDHDecisions();
+            var conversations = new W40KDHConversations();
+            var story = entries.Where(entry => GetRuntimeType(entry) is
+                "Kingmaker.Framework.DetectiveSystem.BlueprintCase" or "Kingmaker.Framework.DetectiveSystem.BlueprintCaseQuestion"
+                or "Kingmaker.Framework.DetectiveSystem.BlueprintClue" or "Kingmaker.Framework.DetectiveSystem.BlueprintConclusion"
+                or "Kingmaker.Framework.DetectiveSystem.BlueprintClueStudy"
+                or "Kingmaker.Framework.DetectiveSystem.BlueprintClueAddendum" or "Kingmaker.Framework.DetectiveSystem.BlueprintCaseAnswer"
+                or "Kingmaker.Blueprints.Area.BlueprintArea"
+                or W40KDHCreationCatalogue.OriginType or W40KDHCreationCatalogue.SelectionType or W40KDHCreationCatalogue.CareerType
+                or "Kingmaker.Blueprints.Quests.BlueprintQuest" or "Kingmaker.Blueprints.Quests.BlueprintQuestObjective"
+                or W40KDHAlignment.RootType
+                or "Kingmaker.DialogSystem.Blueprints.BlueprintDialog"
+                or "Kingmaker.DialogSystem.Blueprints.BlueprintAnswersList"
+                or "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer" or "Kingmaker.DialogSystem.Blueprints.BlueprintCue");
+            var candidates = AddableFeats.Concat(AddableItems).Concat(story)
+                .Select(entry => (Entry: entry, Offset: index.GetValueOrDefault(Guid.ParseExact(entry.Guid, "N"))))
+                .Where(candidate => candidate.Offset != 0).OrderBy(candidate => candidate.Offset);
+            foreach (var (entry, offset) in candidates) {
+                var end = offsets[Array.BinarySearch(offsets, (long)offset) + 1];
+                if (end - offset is < 25 or > 65_536) continue;
+                stream.Position = offset;
+                var data = reader.ReadBytes((int)(end - offset)).AsSpan();
+                if (data.Length < 25 || !data.EndsWith(Encoding.ASCII.GetBytes(entry.Guid))) continue;
+
+                var type = GetRuntimeType(entry);
+                if (W40KDHOwlItemWriter.GetItemType(type) != null && W40KDHItemRules.Read(data, type, this) is { } rules) {
+                    _itemRules[entry.Guid] = rules;
+                }
+                if (type == W40KDHCreationCatalogue.CareerType) {
+                    Creation.ReadCareer(entry.Guid, data);
+                    continue;
+                }
+                if (type is W40KDHCreationCatalogue.OriginType or W40KDHCreationCatalogue.SelectionType or W40KDHOwlFeatureWriter.FeatureBlueprintType) {
+                    Creation.Read(entry.Guid, type, data);
+                    Creation.RegisterOrigin(entry);
+                    if (type != W40KDHOwlFeatureWriter.FeatureBlueprintType) {
+                        continue;
+                    }
+                }
+                if (type is "Kingmaker.Blueprints.Quests.BlueprintQuest" or "Kingmaker.Blueprints.Quests.BlueprintQuestObjective") {
+                    bool objective = type == "Kingmaker.Blueprints.Quests.BlueprintQuestObjective";
+                    RecordName(entry, QuestTitle(data, localization, objective));
+                    continue;
+                }
+                if (type == W40KDHAlignment.RootType) {
+                    AlignmentThresholds = W40KDHAlignment.ReadThresholds(data, out var rewards);
+                    MarkRewards = rewards;
+                    continue;
+                }
+                if (type.StartsWith(W40KDHCaseCatalogue.Prefix, StringComparison.Ordinal)) {
+                    var text = LocalizedFields(data, localization, skipEmpty: type == W40KDHCaseCatalogue.Prefix + "BlueprintClue");
+                    RecordName(entry, text.FirstOrDefault());
+                    cases.Read(entry.Guid, data, type is W40KDHCaseCatalogue.Prefix + "BlueprintCase"
+                        or W40KDHCaseCatalogue.Prefix + "BlueprintClue" ? text.ElementAtOrDefault(1) : null);
+                    continue;
+                }
+                if (type.StartsWith("Kingmaker.DialogSystem.Blueprints.", StringComparison.Ordinal)) {
+                    conversations.Read(entry.Guid, data, this);
+                }
+                if (type == "Kingmaker.DialogSystem.Blueprints.BlueprintDialog") {
+                    continue;
+                }
+                if (type == "Kingmaker.DialogSystem.Blueprints.BlueprintAnswersList") {
+                    decisions.ReadList(entry.Guid, data, this);
+                    continue;
+                }
+                if (type == "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer") {
+                    decisions.ReadAnswer(entry.Guid, data);
+                }
+                if (type is "Kingmaker.DialogSystem.Blueprints.BlueprintAnswer" or "Kingmaker.DialogSystem.Blueprints.BlueprintCue"
+                    or "Kingmaker.Blueprints.Area.BlueprintArea") {
+                    string label = LocalizedFields(data, localization).FirstOrDefault();
+                    RecordName(entry, label);
+                    cases.ReadSource(entry.Guid, label);
+                    continue;
+                }
+                if (type == W40KDHOwlFeatureWriter.FeatureBlueprintType) {
+                    Presets.Read(entry, data);
+                    if (entry.Name?.StartsWith("AlignmentMarks_", StringComparison.Ordinal) == true) {
+                        var text = LocalizedFields(data, localization, skipEmpty: true);
+                        RecordName(entry, text.FirstOrDefault());
+                        if (text.Count == 2) {
+                            _markDescriptions[entry.Guid] = W40KDHMarkReward.Describe(text[1]);
+                        }
+                        continue;
+                    }
+                }
+                var name = IsComponentless(data) ? ReadComponentlessName(data, localization) : null;
+                // Sanctic includes a separate name and description for its granted shield.
+                if (entry.Name == "Sanctic_Base_Feature") {
+                    name = "Sanctic";
+                }
+                RecordName(entry, name ?? ReadLocalizedName(data[25..], localization));
+            }
+            Cases = cases;
+            Decisions = decisions;
+            Conversations = conversations;
+            return names;
         }
 
         internal static string GetRuntimeType(BlueprintMetadataEntry entry) => entry.TypeFullName?.Split(',', 2)[0];
@@ -300,7 +366,6 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
 
         private static void SetName(BlueprintMetadataEntry entry, string name)
         {
-            if (string.IsNullOrWhiteSpace(name) || name == "hidden") return;
             var setup = (IBlueprintMetadataEntrySetup)entry;
             setup.Name = new BlueprintName(entry.Type, name, entry.Name);
         }

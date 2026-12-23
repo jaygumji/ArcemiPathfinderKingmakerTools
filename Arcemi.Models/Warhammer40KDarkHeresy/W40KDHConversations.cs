@@ -1,11 +1,14 @@
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Text;
 
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
+    [JsonObject(MemberSerialization.OptIn)]
     internal sealed class W40KDHConversations
     {
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, List<(string Group, string Id)>> _links = new();
 
         public void Read(string id, ReadOnlySpan<byte> data, BlueprintProvider provider)

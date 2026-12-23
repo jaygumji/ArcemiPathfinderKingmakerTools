@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace Arcemi.Models.Kingmaker
@@ -36,18 +37,24 @@ namespace Arcemi.Models.Kingmaker
 
         protected override IReadOnlyList<BlueprintMetadataEntry> ReadCatalog(BlueprintProviderSetupArgs args)
         {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            string path = KingmakerCatalog.CachePath(args);
             _labels = new();
             string folder = ResolveFolder(args.GameFolder);
             if (folder != null) {
                 try {
                     var catalog = KingmakerCatalog.Load(folder, args);
                     _labels = catalog.Labels;
+                    LocalizationCache = LocalizationCacheInfo.Inspect(path, _labels.Values.Count(l => !string.IsNullOrWhiteSpace(l.Name)),
+                        catalog.LoadedFromCache, timer.Elapsed, catalog.Warning);
                     return catalog.Entries;
                 }
                 catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException) {
                     Logger.Current.Warning($"Kingmaker assets unavailable. Using bundled catalogue. {ex.Message}");
                 }
             }
+            LocalizationCache = LocalizationCacheInfo.Inspect(path, null, false, timer.Elapsed,
+                folder == null ? null : "Could not read the Kingmaker assets. Using the bundled catalog.");
             return base.ReadCatalog(new BlueprintProviderSetupArgs(args.Game, args.WorkingDirectory, null));
         }
 

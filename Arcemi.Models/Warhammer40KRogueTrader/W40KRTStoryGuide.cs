@@ -20,10 +20,12 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             return [
                 Object("Companions", [Tabs(() => Snapshot().Pages(Companions, false))]),
                 Object("Romances", [Tabs(() => Snapshot().Pages(Romances, true))]),
+                Object("Secret ending", [Tabs(() => [Snapshot().Nomos(player)])]),
                 Object("Decisions", [Tabs(() => [Snapshot().ArgentaDecision(player, Snapshot)])])
             ];
         }
 
+        private readonly IGameStateEtudes _etudes;
         private readonly ILookup<string, KeyValuePairModel<string>> _states;
         private readonly ILookup<string, EtudeFactItemModel> _facts;
         private readonly ILookup<string, int> _flags;
@@ -35,6 +37,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         private W40KRTStoryGuide(PlayerModel player, IGameStateEtudes etudes, IReadOnlyList<IGameUnitModel> characters)
         {
             var comparer = StringComparer.OrdinalIgnoreCase;
+            _etudes = etudes;
             _states = etudes.EntriesById;
             _facts = etudes.FactsById;
             _flags = (player.UnlockableFlags?.Items?.AsEnumerable() ?? []).ToLookup(f => f.Key, f => f.Value, comparer);
@@ -63,6 +66,9 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
                 }
                 summary.Add(status);
                 List<IGameData> content = [Checklist("Current status", [status])];
+                if (story.Name == "Abelard" && !romances) {
+                    AbelardGuidance(content, story);
+                }
                 AddGuidance(content, story, quests);
                 if (story.Counters.Length > 0) {
                     content.Add(Checklist("Story counters", story.Counters.Select(Counter).ToArray()));

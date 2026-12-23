@@ -20,19 +20,28 @@ namespace Arcemi.Models.Kingmaker
 
         internal KingmakerCatalog(Dictionary<string, string> strings = null) => _strings = strings;
 
+        internal bool LoadedFromCache { get; private set; }
+        internal string Warning { get; private set; }
+
+        internal static string CachePath(BlueprintProviderSetupArgs args) =>
+            string.IsNullOrWhiteSpace(args.WorkingDirectory) ? null : Path.Combine(args.WorkingDirectory, "KingmakerCatalog.json");
+
         internal static KingmakerCatalog Load(string folder, BlueprintProviderSetupArgs args)
         {
             var directory = new DirectoryInfo(Path.Combine(folder, "StreamingAssets", "Localization"));
             var files = directory.Exists
                 ? directory.GetFiles("enGB*.json").OrderBy(file => file.Name, StringComparer.Ordinal).ToArray()
                 : Array.Empty<FileInfo>();
-            string cache = string.IsNullOrWhiteSpace(args.WorkingDirectory) ? null
-                : Path.Combine(args.WorkingDirectory, "KingmakerCatalog.json");
+            string cache = CachePath(args);
             string stamp = cache == null ? null : KingmakerCatalogCache.Stamp(folder, files);
             if (cache != null && !args.RebuildLocalizationCache) {
                 args.ReportProgress?.Invoke(BlueprintLoadStage.ReadingLocalizationCache);
                 var cached = KingmakerCatalogCache.Read(cache, stamp);
                 if (cached != null) {
+                    cached.LoadedFromCache = true;
+                    if (files.Length == 0) {
+                        cached.Warning = "English localization files are missing. Using available names.";
+                    }
                     return cached;
                 }
             }
@@ -43,7 +52,12 @@ namespace Arcemi.Models.Kingmaker
             catalog.ReadLibrary(data, ReadScripts(scripts));
             if (complete && cache != null) {
                 args.ReportProgress?.Invoke(BlueprintLoadStage.WritingLocalizationCache);
-                KingmakerCatalogCache.Write(cache, stamp, catalog);
+                if (!KingmakerCatalogCache.Write(cache, stamp, catalog)) {
+                    catalog.Warning = "Kingmaker names loaded, but the catalog could not be cached.";
+                }
+            }
+            if (!complete || files.Length == 0) {
+                catalog.Warning = "Some English localization files are missing or unreadable. Using available names.";
             }
             return catalog;
         }

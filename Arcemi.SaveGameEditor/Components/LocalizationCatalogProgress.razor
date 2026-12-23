@@ -2,8 +2,8 @@
 @inject EditorConfiguration Config
 
 @{
-    var status = Config.GetCatalogStatus(GameDefinition.Warhammer40K_RogueTrader);
-    var cache = Config.RogueTraderLocalizationCache;
+    var status = Config.GetCatalogStatus(Game);
+    var cache = Game.Resources.Blueprints.LocalizationCache;
 }
 
 @if (ShowDetails) {
@@ -14,8 +14,8 @@
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>@StageText
             </p>
         }
-        else if (Config.RogueTraderCatalogError is { } error) {
-            <p class="text-danger" role="status">The Rogue Trader catalog could not be loaded. @error.Message</p>
+        else if (Config.GetCatalogError(Game) is { } error) {
+            <p class="text-danger" role="status">The @Game.Name catalog could not be loaded. @error.Message</p>
         }
         @if (cache is not null) {
             <dl class="row mb-2">
@@ -41,7 +41,7 @@
             }
         }
         <button type="button" class="btn btn-secondary" disabled="@(!CanRebuild || status == GameCatalogStatus.Loading)"
-                @onclick="Config.RebuildRogueTraderCatalog">Rebuild localization cache</button>
+                @onclick="() => Config.RebuildCatalog(Game)">Rebuild localization cache</button>
     </section>
 }
 else if (status == GameCatalogStatus.Loading) {
@@ -51,30 +51,33 @@ else if (status == GameCatalogStatus.Loading) {
 }
 else if (status == GameCatalogStatus.Failed) {
     <p class="alert alert-warning mt-2" role="status">
-        The Rogue Trader catalog could not be loaded. Rebuild the localization cache in <a href="Settings">Settings</a>.
+        The @Game.Name catalog could not be loaded. Rebuild the localization cache in <a href="Settings">Settings</a>.
     </p>
 }
 
 @code {
+    [Parameter, EditorRequired]
+    public GameDefinition Game { get; set; }
+
     [Parameter]
     public bool ShowDetails { get; set; }
 
     [Parameter]
     public bool CanRebuild { get; set; }
 
-    private string StageText => Config.RogueTraderCatalogStage switch {
-        BlueprintLoadStage.ReadingLocalizationCache => "Reading the Rogue Trader localization cache…",
-        BlueprintLoadStage.IndexingGameAssets => "Reading localized names from the Rogue Trader game files…",
-        BlueprintLoadStage.ReadingModdingData => "Checking the Rogue Trader modding data for additional names…",
-        BlueprintLoadStage.WritingLocalizationCache => "Saving the Rogue Trader localization cache…",
-        _ => "Loading the Rogue Trader blueprint catalog…"
+    private string StageText => Config.GetCatalogStage(Game) switch {
+        BlueprintLoadStage.ReadingLocalizationCache => $"Reading the {Game.Name} localization cache…",
+        BlueprintLoadStage.IndexingGameAssets => $"Reading localized names from the {Game.Name} game files…",
+        BlueprintLoadStage.ReadingModdingData => $"Checking the {Game.Name} modding data for additional names…",
+        BlueprintLoadStage.WritingLocalizationCache => $"Saving the {Game.Name} localization cache…",
+        _ => $"Loading the {Game.Name} blueprint catalog…"
     };
 
     protected override void OnInitialized() => Config.CatalogStatusChanged += OnCatalogStatusChanged;
 
     private void OnCatalogStatusChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private static string LoadResult(Arcemi.Models.Warhammer40KRogueTrader.W40KRTLocalizationCacheInfo cache) =>
+    private static string LoadResult(LocalizationCacheInfo cache) =>
         cache.LoadedFromCache ? "Loaded from cache" : cache.LocalizedNameCount is not null ? "Read from game files" : "Used available fallback data";
 
     public void Dispose() => Config.CatalogStatusChanged -= OnCatalogStatusChanged;

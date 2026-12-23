@@ -7,13 +7,8 @@
         <Tab Name="@game.Definition.Name">
             <Content>
                 @{ var catalogStatus = RequireCatalog ? Config.GetCatalogStatus(game.Definition) : GameCatalogStatus.Ready; }
-                @if (RequireCatalog && game.Definition == GameDefinition.Warhammer40K_RogueTrader) {
-                    <RogueTraderCatalogProgress />
-                }
-                else if (game.Definition == GameDefinition.Pathfinder_Kingmaker && catalogStatus != GameCatalogStatus.Ready) {
-                    <div class="alert alert-info" role="status">
-                        @(catalogStatus == GameCatalogStatus.Loading ? "Loading Kingmaker blueprints and text…" : "Kingmaker catalogue failed to load. Check the editor log.")
-                    </div>
+                @if (RequireCatalog) {
+                    <LocalizationCatalogProgress Game="@game.Definition" />
                 }
                 @if (game.Definition.IsReadingGameFolder && game.Definition != GameDefinition.Pathfinder_Kingmaker && !game.Config.ValidateGameFolder()) {
                     <p class="alert alert-warning">

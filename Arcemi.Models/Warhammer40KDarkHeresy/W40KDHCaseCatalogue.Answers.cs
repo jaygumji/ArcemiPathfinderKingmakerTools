@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -9,7 +10,9 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
     internal sealed partial class W40KDHCaseCatalogue
     {
         internal sealed record AnswerRule(string Related, string[][] Degrees);
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, string[]> _options = new();
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, AnswerRule> _answerRules = new();
         internal IReadOnlyList<string> Options(string id) => _options.GetValueOrDefault(id) ?? [];
         internal AnswerRule AnswerEvidence(string id) => _answerRules.GetValueOrDefault(id);

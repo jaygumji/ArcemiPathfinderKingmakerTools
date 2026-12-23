@@ -67,7 +67,8 @@
     }
 
     private IEnumerable<TItem> FilteredItems => Term.HasValue()
-        ? Items.Where(x => ItemSearchable(x).ILike(Term) || (x is IBlueprintMetadataEntry e && e.Id.IEq(Term))).Take(300)
+        ? Items.Where(x => ItemSearchable(x).ILike(Term) || (x is IBlueprintMetadataEntry e && (e.Id.IEq(Term) || e.Name.Original.ILike(Term)))
+            || (x is SelectableFeat feat && feat.Tooltip.ILike(Term))).Take(300)
         : Items.Take(MaxCount);
 
     private string GetTooltip(TItem item) => TooltipProvider?.Invoke(item) ?? "";

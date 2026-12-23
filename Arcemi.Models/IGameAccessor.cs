@@ -19,12 +19,20 @@ namespace Arcemi.Models
             GameDefinition.Pathfinder_WrathOfTheRighteous,
             GameDefinition.Pathfinder_Kingmaker
         };
-        public static IGameAccessor Detect(IGameEditFile file)
+        public static IGameAccessor Detect(IGameEditFile file) => Identify(file).Create();
+
+        internal static (GameDefinition Definition, Func<IGameAccessor> Create) Identify(IGameEditFile file)
         {
-            if (Warhammer40KRogueTrader.W40KRTGameAccessor.Detect(file)) return new Warhammer40KRogueTrader.W40KRTGameAccessor(file);
-            if (PathfinderWotr.WotrGameAccessor.Detect(file)) return new PathfinderWotr.WotrGameAccessor(file);
-            if (Kingmaker.KingmakerGameAccessor.Detect(file)) return new Kingmaker.KingmakerGameAccessor(file);
-            return new NotSetGameAccessor();
+            if (Warhammer40KRogueTrader.W40KRTGameAccessor.Detect(file)) {
+                return (GameDefinition.Warhammer40K_RogueTrader, () => new Warhammer40KRogueTrader.W40KRTGameAccessor(file));
+            }
+            if (PathfinderWotr.WotrGameAccessor.Detect(file)) {
+                return (GameDefinition.Pathfinder_WrathOfTheRighteous, () => new PathfinderWotr.WotrGameAccessor(file));
+            }
+            if (Kingmaker.KingmakerGameAccessor.Detect(file)) {
+                return (GameDefinition.Pathfinder_Kingmaker, () => new Kingmaker.KingmakerGameAccessor(file));
+            }
+            return (GameDefinition.NotSet, () => new NotSetGameAccessor());
         }
     }
     public interface IGameAccessor

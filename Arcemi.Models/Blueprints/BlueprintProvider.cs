@@ -17,6 +17,7 @@ namespace Arcemi.Models
         private readonly IReadOnlyDictionary<string, BlueprintType> typeFullNameLookup;
         private readonly IReadOnlyDictionary<BlueprintTypeId, BlueprintType> typeIdLookup;
 
+        public LocalizationCacheInfo LocalizationCache { get; protected set; }
         public IReadOnlyList<IBlueprintMetadataEntry> Entries => _entries;
         public IEnumerable<BlueprintType> Types => typeFullNameLookup.Values;
 

@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -7,9 +8,12 @@ using static Arcemi.Models.GameDataModels;
 
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
+    [JsonObject(MemberSerialization.OptIn)]
     internal sealed class W40KDHDecisions
     {
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, string[]> _lists = new();
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, string> _effects = new();
 
         public void ReadList(string id, ReadOnlySpan<byte> data, BlueprintProvider provider)

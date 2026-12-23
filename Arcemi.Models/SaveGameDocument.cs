@@ -2,6 +2,7 @@ using Arcemi.Models.Warhammer40KDarkHeresy;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 
 namespace Arcemi.Models
 {
@@ -16,37 +17,75 @@ namespace Arcemi.Models
         private readonly W40KDHPartyDocument _owlParty;
         private readonly Dictionary<string, JsonPartSaveGameFile> _editableEntries = new(StringComparer.OrdinalIgnoreCase);
 
-        public SaveGameDocument(string path)
+        public SaveGameDocument(string path) : this(Read(path)) { }
+
+        // Accessors resolve inventory and story data during construction, including when
+        // the file dialog bypasses the save list's loading indicator.
+        public static async Task<SaveGameDocument> OpenAsync(string path, Func<GameDefinition, Task> waitForCatalog)
         {
-            _archive = SaveGameFile.Snapshot(path);
+            var pending = Read(path);
             try {
-                var headerPart = _archive.Read(HeaderEntry);
-                Header = headerPart.GetRoot<HeaderModel>();
-                _editableEntries.Add(HeaderEntry.Name, headerPart);
-                if (W40KDHGameAccessor.IsOwlSave(_archive, Header, _archive.Contains(PlayerEntry) && _archive.Contains(PartyEntry))) {
-                    var owl = W40KDHGameAccessor.Open(_archive, Header);
+                await waitForCatalog(pending.Definition);
+            }
+            catch {
+                pending.Archive.Dispose();
+                throw;
+            }
+            return new SaveGameDocument(pending);
+        }
+
+        private sealed record PendingSave(SaveGameFile Archive, JsonPartSaveGameFile HeaderPart, HeaderModel Header,
+            GameDefinition Definition, Func<IGameAccessor> Create, IGameEditFile Json = null,
+            JsonPartSaveGameFile Player = null, JsonPartSaveGameFile Party = null);
+
+        private static PendingSave Read(string path)
+        {
+            var archive = SaveGameFile.Snapshot(path);
+            try {
+                var headerPart = archive.Read(HeaderEntry);
+                var header = headerPart.GetRoot<HeaderModel>();
+                if (W40KDHGameAccessor.IsOwlSave(archive, header, archive.Contains(PlayerEntry) && archive.Contains(PartyEntry))) {
+                    return new PendingSave(archive, headerPart, header, GameDefinition.Warhammer40K_DarkHeresy,
+                        () => W40KDHGameAccessor.Open(archive, header));
+                }
+
+                var player = archive.Read(PlayerEntry);
+                var party = archive.Read(PartyEntry);
+                var json = new JsonGameEditFile(header, player.GetRoot<PlayerModel>(), party.GetRoot<PartyModel>());
+                var game = SupportedGames.Identify(json);
+                if (game.Definition == GameDefinition.NotSet) {
+                    throw new InvalidDataException("The game for this save could not be identified.");
+                }
+                return new PendingSave(archive, headerPart, header, game.Definition, game.Create, json, player, party);
+            }
+            catch {
+                archive.Dispose();
+                throw;
+            }
+        }
+
+        private SaveGameDocument(PendingSave pending)
+        {
+            _archive = pending.Archive;
+            try {
+                Header = pending.Header;
+                Json = pending.Json;
+                _editableEntries.Add(HeaderEntry.Name, pending.HeaderPart);
+                Game = pending.Create();
+                if (Game is W40KDHGameAccessor owl) {
                     _owlPlayer = owl.Player;
                     _owlParty = owl.OwlParty;
-                    Game = owl;
                     if (owl.State.EtudeIndex is { } owlEtudes) {
                         owlEtudes.Campaign = (string)Header.GetAccessor().UnderlyingObject.SelectToken("m_CampaignReference.guid");
                     }
                     return;
                 }
-
-                var playerPart = _archive.Read(PlayerEntry);
-                var partyPart = _archive.Read(PartyEntry);
-                Json = new JsonGameEditFile(Header, playerPart.GetRoot<PlayerModel>(), partyPart.GetRoot<PartyModel>());
-                Game = SupportedGames.Detect(Json);
-                if (Game.Definition == GameDefinition.NotSet) {
-                    throw new InvalidDataException("The game for this save could not be identified.");
-                }
                 if (Game.State?.EtudeIndex is { } etudes) {
                     var header = Header.GetAccessor().UnderlyingObject;
                     etudes.Campaign = header["Campaign"]?.Type == Newtonsoft.Json.Linq.JTokenType.String ? (string)header["Campaign"] : (string)header.SelectToken("m_CampaignReference.guid");
                 }
-                _editableEntries.Add(PlayerEntry.Name, playerPart);
-                _editableEntries.Add(PartyEntry.Name, partyPart);
+                _editableEntries.Add(PlayerEntry.Name, pending.Player);
+                _editableEntries.Add(PartyEntry.Name, pending.Party);
             }
             catch {
                 _archive.Dispose();

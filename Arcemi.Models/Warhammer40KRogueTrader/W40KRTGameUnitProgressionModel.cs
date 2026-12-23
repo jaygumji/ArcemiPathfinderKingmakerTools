@@ -102,13 +102,24 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             int index = 0;
             void Insert(W40KRTCharacterSelection sel, int optionIndex = 0, W40KRTCharacterSelectionOption option = null)
             {
+                string feature = option?.Id;
                 if (option is null) {
-                    var optionIds = new HashSet<string>(sel.Options.Select(o => o.Id), StringComparer.Ordinal);
-                    var feat = Owner.Feats.FirstOrDefault(f => optionIds.Contains(f.Blueprint));
-                    option = feat is object ? sel.Options.First(x => x.Id.Eq(feat.Blueprint)) : sel.Options.Skip(optionIndex).First();
+                    // A Forge World preset can wrap the grant. Keep the saved ID to avoid
+                    // granting the same augment twice when rebuilding the selection.
+                    bool forge = sel.SelectionId.Eq(W40KRTForgeWorldAugments.Selection);
+                    foreach (var feat in Owner.Feats) {
+                        var id = forge ? W40KRTForgeWorldAugments.CanonicalChoice(feat.Blueprint) : feat.Blueprint;
+                        option = sel.Options.FirstOrDefault(o => o.Id.Eq(id));
+                        if (option != null) {
+                            feature = feat.Blueprint;
+                            break;
+                        }
+                    }
+                    option ??= sel.CompanionChoice(Owner.Blueprint) ?? sel.Options[optionIndex];
+                    feature ??= option.Id;
                 }
-                var entry = Selections.InsertByBlueprint(index++, sel.SelectionId, option.Id);
-                if (!Owner.Feats.Any(f => f.Blueprint.Eq(option.Id))) {
+                var entry = Selections.InsertByBlueprint(index++, sel.SelectionId, feature);
+                if (!Owner.Feats.Any(f => f.Blueprint.Eq(feature))) {
                     W40KRTProgressionFacts.AddSelectionRank(Owner, ((W40KRTGameUnitSelectionProgressionEntry)entry).Ref);
                 }
 
@@ -118,7 +129,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             }
             var isStella = Owner.Blueprint.Eq(W40KRTCharacterSelection.StellaBlueprint);
             Insert(W40KRTCharacterSelection.Homeworld);
-            Insert(W40KRTCharacterSelection.Occupation, 4, isStella ? W40KRTCharacterSelection.Miraculist : null);
+            Insert(W40KRTCharacterSelection.Occupation, 4);
             Insert(W40KRTCharacterSelection.DarkestHour);
             Insert(W40KRTCharacterSelection.MomentOfTriumph);
 

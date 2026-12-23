@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -9,6 +10,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
     {
         internal sealed record Requirement(string Id, bool ActiveCompanion, bool ExcludeHidden, bool Negated);
         internal sealed record StudyRule(string Companion, Requirement[] Requirements, string[] Rewards);
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, StudyRule> _rules = new();
         internal StudyRule Rule(string id) => _rules.GetValueOrDefault(id);
 

@@ -33,11 +33,15 @@ namespace Arcemi.Tests
             Assert.Equal("My answer", provider.GetNameOrBlueprint(Id));
             Assert.Equal("Answer_001", Assert.Single(provider.GetEntries(KingmakerBlueprintProvider.Answer)).Name.Original);
             Assert.Contains(BlueprintLoadStage.WritingLocalizationCache, stages);
+            Assert.False(provider.LocalizationCache.LoadedFromCache);
+            Assert.True(provider.LocalizationCache.SizeBytes > 0);
+            Assert.Equal(1, provider.LocalizationCache.LocalizedNameCount);
 
             stages.Clear();
             await provider.SetupAsync(args);
             Assert.Equal("My answer", provider.GetNameOrBlueprint(Id));
             Assert.DoesNotContain(BlueprintLoadStage.IndexingGameAssets, stages);
+            Assert.True(provider.LocalizationCache.LoadedFromCache);
 
             File.WriteAllText(locale, File.ReadAllText(locale).Replace("My answer", "Other answer"));
             await provider.SetupAsync(args);

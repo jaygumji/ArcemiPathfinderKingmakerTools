@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Arcemi.Models.PathfinderWotr
@@ -17,6 +18,58 @@ namespace Arcemi.Models.PathfinderWotr
             string folder = args.GameFolder;
             _dialogue = new Lazy<IReadOnlyDictionary<string, string>>(() => WotrRomanceAnswers.LoadText(folder));
             return Task.CompletedTask;
+        }
+
+        protected override Task OnAfterSetupAsync(BlueprintProviderSetupArgs args)
+        {
+            var labels = WotrLocalization.Load(args, out var cache);
+            LocalizationCache = cache;
+            if (labels.Count == 0) {
+                return Task.CompletedTask;
+            }
+
+            var items = new List<IBlueprintMetadataEntry>();
+            foreach (var entry in Entries) {
+                if (!labels.TryGetValue(entry.Id, out string label)) {
+                    continue;
+                }
+                if (entry.Name is BlueprintItemName) {
+                    items.Add(entry);
+                }
+                else {
+                    ((IBlueprintMetadataEntrySetup)entry).Name = new BlueprintName(entry.Type, label, entry.Name.Original);
+                }
+            }
+
+            foreach (var group in items.GroupBy(item => labels[item.Id], StringComparer.OrdinalIgnoreCase)) {
+                var enhancements = group.CountBy(e => ((BlueprintItemName)e.Name).Enhancement).ToDictionary();
+                var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var entry in group) {
+                    var item = (BlueprintItemName)entry.Name;
+                    string label = group.Count() > 1
+                        ? VariantLabel(group.Key, item, enhancements[item.Enhancement] == 1)
+                        : group.Key;
+                    if (!used.Add(label)) {
+                        label += $" ({entry.Id})";
+                    }
+                    ((IBlueprintMetadataEntrySetup)entry).Name =
+                        new BlueprintItemName(item.Type, label, item.Original, item.Parts, item.Enhancement);
+                }
+            }
+            return Task.CompletedTask;
+        }
+
+        private static string VariantLabel(string label, BlueprintItemName item, bool uniqueEnhancement)
+        {
+            if (item.Enhancement > 0 && uniqueEnhancement) {
+                string bonus = $" +{item.Enhancement}";
+                return label.EndsWith(bonus, StringComparison.Ordinal) ? label : label + bonus;
+            }
+            if (item.DisplayName.StartsWith(label + " ", StringComparison.OrdinalIgnoreCase)) {
+                return label + item.DisplayName[label.Length..];
+            }
+            return label.Equals(item.DisplayName, StringComparison.OrdinalIgnoreCase)
+                ? label : $"{label} · {item.DisplayName}";
         }
 
         internal string DialogueText(string key) => _dialogue?.Value.GetValueOrDefault(key);

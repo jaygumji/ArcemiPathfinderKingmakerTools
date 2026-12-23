@@ -76,9 +76,7 @@
                                 </div>
                             </div>
                         }
-                        @if (game.Definition == GameDefinition.Warhammer40K_RogueTrader) {
-                            <RogueTraderCatalogProgress ShowDetails="true" CanRebuild="@game.IsValidGameFolder" />
-                        }
+                        <LocalizationCatalogProgress Game="@game.Definition" ShowDetails="true" CanRebuild="@game.IsValidGameFolder" />
                     </Content>
                 </Tab>
             }

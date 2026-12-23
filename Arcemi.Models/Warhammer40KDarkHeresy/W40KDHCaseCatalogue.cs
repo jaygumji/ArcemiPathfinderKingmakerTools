@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -7,17 +8,29 @@ using System.Text.RegularExpressions;
 
 namespace Arcemi.Models.Warhammer40KDarkHeresy
 {
+    [JsonObject(MemberSerialization.OptIn)]
     internal sealed partial class W40KDHCaseCatalogue
     {
         internal const string Prefix = "Kingmaker.Framework.DetectiveSystem.";
+        [JsonProperty(Required = Required.Always)]
         private readonly HashSet<string> _units = new();
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, string> _types = new();
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, string[]> _links = new();
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, (string Case, string Clue, string Companion)> _studies = new();
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, (string First, string Second)[]> _pairs = new();
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, string> _answers = new();
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, string> _sources = new();
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, string> _descriptions = new();
+
+        [JsonConstructor]
+        private W40KDHCaseCatalogue() { }
 
         public W40KDHCaseCatalogue(IEnumerable<BlueprintMetadataEntry> entries)
         {
@@ -130,6 +143,7 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public string ParentClue(string id) => EvidenceType(id) == "BlueprintClueAddendum"
             ? Links(id, "BlueprintClue").FirstOrDefault() : null;
 
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, string[]> _dependencies = new();
         public IReadOnlyList<string> PossibleConclusions(string id) => _dependencies.GetValueOrDefault(id);
 

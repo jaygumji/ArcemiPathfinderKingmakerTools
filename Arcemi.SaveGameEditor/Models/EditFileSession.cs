@@ -48,10 +48,9 @@ namespace Arcemi.SaveGameEditor.Models
         {
             var elapsed = Stopwatch.StartNew();
             var location = new SaveFileLocation(string.IsNullOrEmpty(originalPath) ? path : originalPath);
-            var document = new SaveGameDocument(path);
+            var document = await SaveGameDocument.OpenAsync(path, _config.WaitForCatalogAsync);
             string characterName;
             try {
-                await _config.WaitForCatalogAsync(document.Game.Definition);
                 characterName = document.Game.MainCharacter?.Name;
             }
             catch {

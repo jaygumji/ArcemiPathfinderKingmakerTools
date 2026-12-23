@@ -51,7 +51,7 @@
                 </div>
                 <div class="row">
                     <div class="col-md-12">
-                        <Search TItem="EnchantmentSpec" Items="MappedEnchantments.Where(i => !ItemEnchantable.HasEnchantment(i))" ItemSearchable="b => b.Name" Context="item" OnSelect="a => ItemEnchantable.AddEnchantmentFact(a.Item)" Height="ElementSize.Small" MaxCount="10000">
+                        <Search TItem="EnchantmentSpec" Items="MappedEnchantments.Where(i => !ItemEnchantable.HasEnchantment(i))" ItemSearchable="EnchantmentSearchText" Context="item" OnSelect="a => ItemEnchantable.AddEnchantmentFact(a.Item)" Height="ElementSize.Small" MaxCount="10000">
                             <ResultItemTemplate>
                                 @item.Name
                             </ResultItemTemplate>
@@ -106,6 +106,9 @@
 </div>
 
 @code {
+    private string EnchantmentSearchText(EnchantmentSpec spec) =>
+        Resources.Blueprints.TryGet(spec.Blueprint, out var entry) ? $"{spec.Name} {entry.Name.Original}" : spec.Name;
+
     private Modal modalEditItem;
 
     private ItemModel Item;

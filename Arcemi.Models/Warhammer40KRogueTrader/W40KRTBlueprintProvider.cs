@@ -19,8 +19,6 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         internal IReadOnlyDictionary<string, W40KRTBiographyEntry> BiographyChoices { get; private set; }
             = new Dictionary<string, W40KRTBiographyEntry>();
 
-        public W40KRTLocalizationCacheInfo LocalizationCache { get; private set; }
-
         public W40KRTBlueprintProvider() : base(LookupFullName, LookupId)
         {
         }
@@ -80,9 +78,7 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             }
 
             var path = W40KRTAssetLocalization.GetCachePath(args.WorkingDirectory);
-            var cache = path is null ? null : new FileInfo(path);
-            LocalizationCache = new W40KRTLocalizationCacheInfo(path, cache?.Exists == true ? cache.Length : null,
-                cache?.Exists == true ? cache.LastWriteTimeUtc : null, result?.Names.Count, result?.CacheHit == true,
+            LocalizationCache = LocalizationCacheInfo.Inspect(path, result?.Names.Count, result?.CacheHit == true,
                 timer.Elapsed, warning);
         }
 

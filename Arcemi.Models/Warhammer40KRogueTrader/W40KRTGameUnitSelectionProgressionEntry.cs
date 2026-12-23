@@ -13,9 +13,9 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             Ref = selection;
             Name = NameWithout(Res.Blueprints.GetNameOrBlueprint(Ref.Selection), "Selection");
             if (W40KRTCharacterSelection.TryGet(Ref.Selection, out var sel)) {
-                IsReadOnly = sel == W40KRTCharacterSelection.Occupation
-                    && (owner.Blueprint.Eq(W40KRTCharacterSelection.StellaBlueprint) || Feature.Eq(W40KRTCharacterSelection.Miraculist.Id));
-                Options = sel.Options.Where(option => IsReadOnly ? option.Id.Eq(Feature) : option != W40KRTCharacterSelection.Miraculist)
+                IsReadOnly = sel == W40KRTCharacterSelection.Occupation && owner.Blueprint.Eq(W40KRTCharacterSelection.StellaBlueprint)
+                    || sel.Options.Any(option => option.CompanionUnits.Length > 0 && option.Id.Eq(Feature));
+                Options = sel.Options.Where(option => IsReadOnly ? option.Id.Eq(Feature) : option.CompanionUnits.Length == 0)
                     .Cast<BlueprintOption>().ToList();
                 Name = sel.Name;
             }

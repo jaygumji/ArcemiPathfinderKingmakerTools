@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -114,9 +115,12 @@ namespace Arcemi.Models.Warhammer40KDarkHeresy
         public bool Changed => Active != Parent.ActiveFlag.Value.Value;
     }
 
+    [JsonObject(MemberSerialization.OptIn)]
     internal sealed class W40KDHCompanionPresets
     {
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, W40KDHCompanionPreset> _presets = new();
+        [JsonProperty(Required = Required.Always)]
         private readonly Dictionary<string, HashSet<string>> _options = new();
 
         public void Read(BlueprintMetadataEntry entry, ReadOnlySpan<byte> data)

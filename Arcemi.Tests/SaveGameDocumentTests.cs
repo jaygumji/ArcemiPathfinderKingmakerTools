@@ -12,6 +12,32 @@ namespace Arcemi.Tests
     public class SaveGameDocumentTests
     {
         [Fact]
+        public async Task OpeningFromFileDialogWaitsForOnlyTheDetectedCatalog()
+        {
+            var directory = Directory.CreateTempSubdirectory();
+            try {
+                string path = Path.Combine(directory.FullName, "save.zks");
+                CreateBackupTestSave(path);
+                var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                GameDefinition requested = null;
+                var opening = SaveGameDocument.OpenAsync(path, game => {
+                    requested = game;
+                    return ready.Task;
+                });
+                Assert.Same(GameDefinition.Warhammer40K_RogueTrader, requested);
+                Assert.False(opening.IsCompleted);
+                ready.SetResult();
+                using var document = await opening;
+                Assert.Same(requested, document.Game.Definition);
+                await Assert.ThrowsAsync<IOException>(() => SaveGameDocument.OpenAsync(path,
+                    _ => Task.FromException(new IOException("Catalog failed"))));
+            }
+            finally {
+                directory.Delete(true);
+            }
+        }
+
+        [Fact]
         public void SaveAsAndOverwritePreserveUntouchedEntriesAndKeepPreviousSave()
         {
             var directory = Directory.CreateTempSubdirectory();

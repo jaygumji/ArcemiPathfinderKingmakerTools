@@ -1,5 +1,4 @@
 ﻿using Arcemi.Models;
-using Arcemi.Models.Warhammer40KRogueTrader;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -57,16 +56,10 @@ namespace Arcemi.SaveGameEditor.Models
             public BlueprintLoadStage Stage;
         }
 
-        private readonly CatalogLoad _rogueTrader = new();
-        private readonly CatalogLoad _kingmaker = new();
+        private readonly Dictionary<GameDefinition, CatalogLoad> _catalogs =
+            SupportedGames.All.ToDictionary(game => game, _ => new CatalogLoad());
 
-        private CatalogLoad BackgroundCatalog(GameDefinition game)
-        {
-            if (game == GameDefinition.Pathfinder_Kingmaker) {
-                return _kingmaker;
-            }
-            return game == GameDefinition.Warhammer40K_RogueTrader ? _rogueTrader : null;
-        }
+        private CatalogLoad BackgroundCatalog(GameDefinition game) => game == null ? null : _catalogs.GetValueOrDefault(game);
 
         public event Action CatalogStatusChanged;
 
@@ -176,26 +169,23 @@ namespace Arcemi.SaveGameEditor.Models
             }
         }
 
-        public W40KRTLocalizationCacheInfo RogueTraderLocalizationCache =>
-            ((W40KRTBlueprintProvider)GameDefinition.Warhammer40K_RogueTrader.Resources.Blueprints).LocalizationCache;
-
-        public Exception RogueTraderCatalogError
+        public Exception GetCatalogError(GameDefinition game)
         {
-            get {
-                lock (_catalogLock) return _rogueTrader.Task?.IsCompletedSuccessfully == true ? _rogueTrader.Task.Result : null;
+            lock (_catalogLock) {
+                var load = BackgroundCatalog(game)?.Task;
+                return load?.IsCompletedSuccessfully == true ? load.Result : null;
             }
         }
 
-        public BlueprintLoadStage RogueTraderCatalogStage
+        public BlueprintLoadStage GetCatalogStage(GameDefinition game)
         {
-            get {
-                lock (_catalogLock) return _rogueTrader.Stage;
+            lock (_catalogLock) {
+                return BackgroundCatalog(game)?.Stage ?? BlueprintLoadStage.ReadingCatalog;
             }
         }
 
-        public void RebuildRogueTraderCatalog() =>
-            QueueCatalog(_rogueTrader, Instance.GetGame(GameDefinition.Warhammer40K_RogueTrader),
-                Path.GetDirectoryName(ConfigPath), rebuild: true);
+        public void RebuildCatalog(GameDefinition game) =>
+            QueueCatalog(BackgroundCatalog(game), Instance.GetGame(game), Path.GetDirectoryName(ConfigPath), rebuild: true);
 
         private void QueueCatalog(CatalogLoad catalog, EditorGameConfiguration game, string workingDirectory, bool rebuild = false)
         {

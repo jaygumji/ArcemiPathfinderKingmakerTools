@@ -18,6 +18,9 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             this.downgrade = downgrade;
         }
 
+        // These choices depend on grants supplied by a specific companion preset.
+        internal string[] CompanionUnits { get; init; } = [];
+
         public void Select(IGameUnitSelectionProgressionEntry selectionEntry)
         {
             OnSelect(selectionEntry);
@@ -142,11 +145,17 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
         public string SelectionId { get; }
         public IReadOnlyList<W40KRTCharacterSelectionOption> Options { get; }
 
+        internal W40KRTCharacterSelectionOption CompanionChoice(string unit) =>
+            Options.FirstOrDefault(option => option.CompanionUnits.Contains(unit, StringComparer.OrdinalIgnoreCase));
+
         public static W40KRTCharacterSelection Homeworld { get; } = new W40KRTCharacterSelection("Homeworld", 0, "10fefb03369d430e88b65aabaf68deac", new[] {
             new W40KRTCharacterSelectionOption("6efb99601c094cbd94d4e6e29dab0970", "Void born", feats: new[] {
                 "aaf4cbeaccf1465b80744848c3b21563", // Fortune
             }),
             new W40KRTCharacterSelectionOption("e21cd160c88649c39b6c693078c384ef", "Unknown"),
+            new W40KRTCharacterSelectionOption("7882e53a3f1b412989ed3e45ba1592a0", "Unknown (Uralon)") {
+                CompanionUnits = ["c222cb0668ea49f4a9ac04de2a3e25ba"]
+            },
             new W40KRTCharacterSelectionOption("f41ee79802b04d448daec83dd5e8163f", "Leira", "c45cef90b495464591b2fab45f5dc527", new[] {
                 "1bd931b93e9d4031bbc25b2e3257b4c6", // Humanity's Finest
             }),
@@ -189,7 +198,9 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
 
         internal const string StellaBlueprint = "749a845097f94b0186c2a30db8ce620f";
         internal static W40KRTCharacterSelectionOption Miraculist { get; } =
-            new W40KRTCharacterSelectionOption("08082ac19aad440e846d629c2e05bc92", "Miraculist (Stella)");
+            new W40KRTCharacterSelectionOption("08082ac19aad440e846d629c2e05bc92", "Miraculist (Stella)") {
+                CompanionUnits = [StellaBlueprint]
+            };
 
         public static W40KRTCharacterSelection Occupation { get; } = new W40KRTCharacterSelection("Occupation", 0, "ff001e095e7240ac99b40ceb2bdadf0a", new[] {
             new W40KRTCharacterSelectionOption("1518d1434ed646039215da3fdda6b096", "Sanctioned Psyker", "912495ad4ffc4c4da72819d2602f7976", feats: new [] {
@@ -271,6 +282,18 @@ namespace Arcemi.Models.Warhammer40KRogueTrader
             }),
             new W40KRTCharacterSelectionOption("cd1baf99dad544168bbf4962b3389d94", "Arbitrator", "090a3dc366dd4a6c9dcc7bf4239cd768"),
             Miraculist,
+            new W40KRTCharacterSelectionOption("b901e045ca514d53bae43f4a9ecdf0b4", "Tech-Priest Manipulus (Eogunn)") {
+                CompanionUnits = ["2e5e746cc6d043ab8d395c67d07ac56b"]
+            },
+            new W40KRTCharacterSelectionOption("fc99021ab6c74f87b1fea95f40451e53", "Ministorum Crusader (Chorda)") {
+                CompanionUnits = ["884b70bd817640dda143966166587b98", "cabf247f1fb3494289f48a48512132f3"]
+            },
+            new W40KRTCharacterSelectionOption("b65508c9f2b04ce9ab389c87587d4cd7", "Heretic Astartes (Uralon)") {
+                CompanionUnits = ["c222cb0668ea49f4a9ac04de2a3e25ba"]
+            },
+            new W40KRTCharacterSelectionOption("903eb1ca6d81465f87f06337ccd81a6a", "Noble (Winterscale)") {
+                CompanionUnits = ["73c59c9ec5bd4c929be80e15d7f88c73"]
+            },
 
 
             //new W40KRTCharacterSelectionOption("53970cc124ea433f93baa41028a8781a", "Comissar (Duplicate?)"),
